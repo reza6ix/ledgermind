@@ -2,7 +2,7 @@
 
 ## 1. Groq + Llama-4-Scout vs Anthropic Claude
 
-**Chose:** Groq with `meta-llama/llama-4-scout-17b-16e-instruct` (fallback from `moonshotai/kimi-k2-instruct` which was unavailable in this account).
+**Chose:** Groq with `qwen/qwen3-32b` (fallback from `moonshotai/kimi-k2-instruct` which was unavailable in this account).
 
 **Why:** Groq's inference speed is critical for demo quality — sub-5-second responses on RAG queries make the tool feel like a live assistant rather than a batch job. `llama-4-scout` is Groq-hosted and has higher daily token limits than `llama-3.3-70b-versatile`. Anthropic Claude would be more reliable for tool-calling (better JSON schema compliance) but costs 10-20× more per token and doesn't offer Groq-speed inference.
 

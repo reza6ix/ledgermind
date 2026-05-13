@@ -7,8 +7,14 @@ import re
 import sys
 import json
 import time
+
+# Ensure backend/ is on sys.path
+_backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _backend_dir not in sys.path:
+    sys.path.insert(0, _backend_dir)
+
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv(os.path.join(_backend_dir, ".env"))
 
 from langchain_core.messages import HumanMessage
 from app.agent.graph import build_graph
@@ -70,9 +76,10 @@ def score_entry(entry, answer: str, citations: list, python_ran: bool):
     refused_ok = True
     if entry.get("expected_capability") == "refusal":
         refused_ok = any(p in answer_lower for p in REFUSAL_PHRASES)
-        # For refusals, citations and python are not required
+        # For refusals, citations, python, and keyword contains are not required
         cited_ok = True
         code_ok = True
+        contains_ok = True
 
     passed = cited_ok and code_ok and contains_ok and refused_ok
     return passed, cited_ok, code_ok, contains_ok

@@ -24,13 +24,13 @@ class AgentState(TypedDict):
 
 def _make_llm():
     # Primary: moonshotai/kimi-k2-instruct (not available in this account)
-    # Fallback: qwen/qwen3-32b (good tool-caller, higher limits)
-    model = os.getenv("GROQ_MODEL", "qwen/qwen3-32b")
+    # Using llama-4-scout: reliable tool-calling with OpenAI-format schemas, high rate limits
+    model = os.getenv("GROQ_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
     return ChatGroq(
         model=model,
         groq_api_key=os.getenv("GROQ_API_KEY"),
         temperature=0,
-        max_tokens=4096,
+        max_tokens=2048,
     ).bind_tools(get_tool_schemas())
 
 
@@ -70,9 +70,10 @@ def parse_manual_tool_call(text: str) -> List[Dict]:
         except Exception:
             pass
 
-    # Format 3: XML-like <function=name>json</function> or <function/name>
+    # Format 3: XML-like variants
+    # Covers: <function=name {json}> | <function=name {json} </function> | <function=name>json</function>
     for pattern in [
-        r"<function=(\w+)\s+({.*?})\s*>",
+        r"<function=(\w+)\s+({.*?})\s*(?:</function>|>)",  # <function=name {json}> or <function=name {json} </function>
         r"<function/(\w+)>(.*?)(?:</function>|$)",
         r"<function=(\w+)>(.*?)(?:</function>|$)",
     ]:
@@ -159,7 +160,7 @@ def call_model(state: AgentState):
             # Last resort: direct answer without tools
             print("[WARN] Falling back to direct answer")
             llm_direct = ChatGroq(
-                model=os.getenv("GROQ_MODEL", "qwen/qwen3-32b"),
+                model=os.getenv("GROQ_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct"),
                 groq_api_key=os.getenv("GROQ_API_KEY"),
                 temperature=0,
                 max_tokens=1024,

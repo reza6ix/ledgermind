@@ -6,15 +6,11 @@ from typing import List, Dict, Any
 from app.storage.chroma_client import VectorStore
 from app.retrieval.hybrid import HybridRetriever
 
-# Lazy singletons
-_vs = None
-_retriever = None
+# Module-level singletons — initialized once at import time
+_vs = VectorStore()
+_retriever = HybridRetriever(_vs)
 
 def _get_retriever():
-    global _vs, _retriever
-    if _vs is None:
-        _vs = VectorStore()
-        _retriever = HybridRetriever(_vs)
     return _retriever
 
 
@@ -149,55 +145,53 @@ TOOLS = {
 }
 
 
+def _tool(name: str, description: str, properties: dict, required: list = None):
+    """Build an OpenAI-format tool schema compatible with Groq/LangChain."""
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {
+                "type": "object",
+                "properties": properties,
+                "required": required or [],
+            }
+        }
+    }
+
+
 def get_tool_schemas():
     return [
-        {
-            "name": "search_documents",
-            "description": (
-                "Search client documents (meeting notes, statements, tax returns, insurance). "
-                "Returns text chunks with source citations [H000:filename]. "
-                "ALWAYS call this before answering factual questions. "
-                "Filter by client_id (e.g. 'H002') to restrict to one household."
-            ),
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "query": {"type": "string", "description": "Search query text."},
-                    "client_id": {"type": "string", "description": "Optional household ID filter, e.g. 'H002'."}
-                },
-                "required": ["query"]
-            }
-        },
-        {
-            "name": "run_python",
-            "description": (
-                "Execute Python in a sandbox for quantitative analysis. "
-                "get_all_clients() returns all household JSON records. get_client(id) returns one. "
-                "numpy (np), pandas (pd), math, statistics, datetime available. "
-                "MUST print() the final result — stdout is captured and returned."
-            ),
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "code": {"type": "string", "description": "Python code that print()s its result."}
-                },
-                "required": ["code"]
-            }
-        },
-        {
-            "name": "list_clients",
-            "description": "List all household IDs, names, AUM values, last meeting dates, and risk profiles.",
-            "input_schema": {"type": "object", "properties": {}}
-        },
-        {
-            "name": "get_client_record",
-            "description": "Get the full JSON contact record for a specific household.",
-            "input_schema": {
-                "type": "object",
-                "properties": {
-                    "client_id": {"type": "string", "description": "Household ID, e.g. 'H001'."}
-                },
-                "required": ["client_id"]
-            }
-        },
+        _tool(
+            "search_documents",
+            "Search client documents (meeting notes, statements, tax returns, insurance). "
+            "Returns text chunks with citations [H000:filename]. "
+            "Call before answering factual questions. Filter by client_id (e.g. 'H002') for one household.",
+            {
+                "query": {"type": "string", "description": "Search query text."},
+                "client_id": {"type": "string", "description": "Optional household ID filter, e.g. 'H002'."}
+            },
+            required=["query"]
+        ),
+        _tool(
+            "run_python",
+            "Execute Python for quantitative analysis. "
+            "get_all_clients() returns all records; get_client(id) returns one. "
+            "numpy(np), pandas(pd), math, statistics, datetime available. "
+            "MUST print() the final result — stdout is captured.",
+            {"code": {"type": "string", "description": "Self-contained Python that print()s its result."}},
+            required=["code"]
+        ),
+        _tool(
+            "list_clients",
+            "List all household IDs, names, AUM, last meeting dates, risk profiles.",
+            {}
+        ),
+        _tool(
+            "get_client_record",
+            "Get the full JSON contact record for a specific household.",
+            {"client_id": {"type": "string", "description": "Household ID, e.g. 'H001'."}},
+            required=["client_id"]
+        ),
     ]

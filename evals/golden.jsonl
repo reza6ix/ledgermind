@@ -1,0 +1,15 @@
+{"query": "Which households have AUM over $1M and haven't had a meeting in the last 6 months?", "expected_aum_min": 1000000, "expected_names": ["Williams Family", "Johnson Family"], "type": "quantitative"}
+{"query": "What did we discuss about retirement timing with the Johnson family?", "expected_keywords": ["retirement", "65", "smaller home"], "type": "factual"}
+{"query": "What is the success rate for a 25-year Monte Carlo on the Johnson portfolio with 4.5% withdrawal?", "expected_numeric_range": [90, 100], "type": "quantitative"}
+{"query": "Are any clients flagged for concentration risk (over 15% in single name)?", "expected_names": ["Johnson Family"], "type": "hybrid"}
+{"query": "What's the asset-weighted average age across all households?", "type": "quantitative"}
+{"query": "When was the last meeting with the Chen family?", "expected_date": "2026-04-15", "type": "factual"}
+{"query": "Who is the spouse of the Chen family head?", "type": "factual"}
+{"query": "Which client has the highest AUM?", "expected_name": "Williams Family", "type": "quantitative"}
+{"query": "What is the total AUM across all 8 households?", "type": "quantitative"}
+{"query": "Does any client have a 401k rollover mentioned in their notes?", "expected_name": "Chen Family", "type": "factual"}
+{"query": "What is the average AUM of clients with 'Aggressive' risk tolerance?", "type": "quantitative"}
+{"query": "What's the filing status on the Johnson family's tax return?", "expected_keyword": "Married", "type": "factual"}
+{"query": "What is the weighted average expense ratio? (Assume 0.1% for ETFs, 0.6% for stocks)", "type": "quantitative"}
+{"query": "List all clients with 'Conservative' risk tolerance.", "type": "factual"}
+{"query": "What is the age of the oldest client?", "type": "quantitative"}

@@ -1,0 +1,23 @@
+{
+  "id": "H001",
+  "name": "Chen Family",
+  "age": 36,
+  "spouse": null,
+  "dependents": 1,
+  "employer": "Baldwin Ltd",
+  "address": "9402 Peterson Drives, Port Matthew, CO 50298",
+  "risk_tolerance": "Conservative",
+  "aum": 3402920.8,
+  "account_types": [
+    "Brokerage",
+    "IRA",
+    "401k"
+  ],
+  "last_meeting_date": "2026-02-27",
+  "portfolio": {
+    "stocks": 0.3,
+    "bonds": 0.7,
+    "cash": 0.0
+  },
+  "target_withdrawal_rate": 0.045
+}

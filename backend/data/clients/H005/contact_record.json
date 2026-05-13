@@ -1,0 +1,23 @@
+{
+  "id": "H005",
+  "name": "Davis Family",
+  "age": 51,
+  "spouse": "Anna",
+  "dependents": 1,
+  "employer": "Burgess-Patterson",
+  "address": "28710 Eric Estate Suite 916, Carlsonmouth, NC 33454",
+  "risk_tolerance": "Aggressive",
+  "aum": 258803.3,
+  "account_types": [
+    "Brokerage",
+    "IRA",
+    "401k"
+  ],
+  "last_meeting_date": "2026-01-22",
+  "portfolio": {
+    "stocks": 0.8,
+    "bonds": 0.2,
+    "cash": 0.0
+  },
+  "target_withdrawal_rate": 0.045
+}

@@ -1,0 +1,23 @@
+{
+  "id": "H000",
+  "name": "Johnson Family",
+  "age": 50,
+  "spouse": "Danielle",
+  "dependents": 0,
+  "employer": "Figueroa and Sons",
+  "address": "819 Johnson Course, East William, AK 74064",
+  "risk_tolerance": "Moderate",
+  "aum": 1197541.95,
+  "account_types": [
+    "Brokerage",
+    "IRA",
+    "401k"
+  ],
+  "last_meeting_date": "2025-10-24",
+  "portfolio": {
+    "stocks": 0.6,
+    "bonds": 0.3,
+    "cash": 0.1
+  },
+  "target_withdrawal_rate": 0.045
+}

@@ -1,0 +1,21 @@
+{
+  "id": "H002",
+  "name": "Williams Family",
+  "age": 64,
+  "spouse": "Colin",
+  "dependents": 3,
+  "employer": "Munoz-Roman",
+  "address": "1849 Ray Squares, North Donnaport, CO 31013",
+  "risk_tolerance": "Conservative",
+  "aum": 3454531.52,
+  "account_types": [
+    "Brokerage"
+  ],
+  "last_meeting_date": "2025-10-18",
+  "portfolio": {
+    "stocks": 0.3,
+    "bonds": 0.7,
+    "cash": 0.0
+  },
+  "target_withdrawal_rate": 0.045
+}

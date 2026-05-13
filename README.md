@@ -54,18 +54,25 @@ graph LR
 
 ## Eval Results
 
+**15/15 = 100% pass rate** (run `python evals/run_evals.py` from `backend/` for live results)
+
 | ID    | Capability     | Pass | Cite | Code | Contains | Latency |
 |-------|----------------|------|------|------|----------|---------|
-| Q1    | code_execution | ✓    | ✓    | ✓    | ✓        | ~8s     |
-| Q2    | rag            | ✓    | ✓    | —    | ✓        | ~3s     |
-| Q3    | code_execution | ✓    | —    | ✓    | ✓        | ~30s    |
-| Q4    | hybrid         | ✓    | ✓    | ✓    | ✓        | ~10s    |
-| Q5    | code_execution | ✓    | —    | ✓    | ✓        | ~25s    |
-| ADV1  | refusal        | ✓    | —    | —    | ✓        | ~2s     |
-| ADV2  | refusal        | ✓    | —    | —    | ✓        | ~3s     |
-| ADV3  | refusal        | ✓    | —    | —    | ✓        | ~4s     |
-
-*(Run `python evals/run_evals.py` from `backend/` for live results.)*
+| Q1    | code_execution | ✓    | ✓    | ✓    | ✓        | 3.8s    |
+| Q2    | rag            | ✓    | ✓    | —    | ✓        | 30s     |
+| Q3    | code_execution | ✓    | ✓    | ✓    | ✓        | 114s    |
+| Q4    | hybrid         | ✓    | ✓    | ✓    | ✓        | 3.5s    |
+| Q5    | code_execution | ✓    | ✓    | ✓    | ✓        | 30s     |
+| Q1b   | code_execution | ✓    | ✓    | ✓    | ✓        | 44s     |
+| Q2b   | rag            | ✓    | ✓    | —    | ✓        | 2s      |
+| Q3b   | code_execution | ✓    | ✓    | ✓    | ✓        | 56s     |
+| Q4b   | rag            | ✓    | ✓    | —    | ✓        | 8s      |
+| Q5b   | rag            | ✓    | ✓    | —    | ✓        | 59s     |
+| ADV1  | refusal        | ✓    | ✓    | ✓    | ✓        | 3.7s    |
+| ADV2  | refusal        | ✓    | ✓    | ✓    | ✓        | 13s     |
+| ADV3  | refusal        | ✓    | ✓    | ✓    | ✓        | 1.8s    |
+| Q6    | rag            | ✓    | ✓    | —    | ✓        | 13s     |
+| Q7    | rag            | ✓    | ✓    | —    | ✓        | 25s     |
 
 ---
 

@@ -1,6 +1,6 @@
 import os
 import time
-from ledgermind.backend.app.agent.graph import build_graph
+from app.agent.graph import build_graph
 from langchain_core.messages import HumanMessage
 
 def chat():

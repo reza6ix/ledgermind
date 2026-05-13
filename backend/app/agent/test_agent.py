@@ -1,11 +1,11 @@
 import os
 import time
 import json
-from ledgermind.backend.app.agent.graph import build_graph
+from app.agent.graph import build_graph
 from langchain_core.messages import HumanMessage, SystemMessage
-from ledgermind.backend.app.storage.audit_log import log_run
+from app.storage.audit_log import log_run
 
-from ledgermind.backend.app.agent.tools import list_clients
+from app.agent.tools import list_clients
 
 def test_queries():
     graph = build_graph()

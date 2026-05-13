@@ -1,22 +1,22 @@
 {
   "id": "H001",
   "name": "Chen Family",
-  "age": 36,
-  "spouse": null,
-  "dependents": 1,
-  "employer": "Baldwin Ltd",
-  "address": "9402 Peterson Drives, Port Matthew, CO 50298",
-  "risk_tolerance": "Conservative",
-  "aum": 3402920.8,
+  "age": 69,
+  "spouse": "James",
+  "dependents": 3,
+  "employer": "Miles, Barnes and Cole",
+  "address": "65423 Garcia Light, West Melanieview, AS 06196",
+  "risk_tolerance": "Aggressive",
+  "aum": 3892476.49,
   "account_types": [
     "Brokerage",
     "IRA",
     "401k"
   ],
-  "last_meeting_date": "2026-02-27",
+  "last_meeting_date": "2026-01-02",
   "portfolio": {
-    "stocks": 0.3,
-    "bonds": 0.7,
+    "stocks": 0.8,
+    "bonds": 0.2,
     "cash": 0.0
   },
   "target_withdrawal_rate": 0.045

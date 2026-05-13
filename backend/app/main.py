@@ -1,79 +1,206 @@
 import os
+import re
 import time
 import json
-from typing import List, Dict, Any
-from fastapi import FastAPI, Request
-from fastapi.responses import StreamingResponse
+from typing import List, Optional
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from langchain_core.messages import HumanMessage, SystemMessage
-from ledgermind.backend.app.agent.graph import build_graph
-from ledgermind.backend.app.agent.tools import list_clients, get_client_record
-from ledgermind.backend.app.storage.audit_log import log_run
+from dotenv import load_dotenv
+from langchain_core.messages import HumanMessage
+
+load_dotenv()
+
+from app.agent.graph import build_graph
+from app.storage.audit_log import log_run, init_db
 
 app = FastAPI(title="LedgerMind API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:5173", "http://localhost:5174", "*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+DATA_DIR = os.getenv("DATA_DIR", "data/clients")
+
+init_db()
+
+
+class HouseholdSummary(BaseModel):
+    id: str
+    name: str
+    aum: float
+    last_meeting_date: str
+    account_types: List[str]
+
+
 class ChatRequest(BaseModel):
-    query: str
+    message: str
+    household_id: Optional[str] = None
     thread_id: str = "default"
 
-@app.post("/chat")
+
+class CitationOut(BaseModel):
+    household_id: str
+    source: str
+    snippet: str
+
+
+class CodeExecution(BaseModel):
+    language: str
+    code: str
+    stdout: str
+
+
+class InspectorData(BaseModel):
+    retrieval: List[dict]
+    tool_calls: List[dict]
+    latency_ms: float
+    tokens: int
+
+
+class ChatResponse(BaseModel):
+    answer: str
+    citations: List[CitationOut]
+    code_executions: List[CodeExecution]
+    inspector: InspectorData
+
+
+@app.get("/api/households", response_model=List[HouseholdSummary])
+async def get_households():
+    households = []
+    if not os.path.isdir(DATA_DIR):
+        return []
+    for folder in sorted(os.listdir(DATA_DIR)):
+        if not folder.startswith("H"):
+            continue
+        record_path = os.path.join(DATA_DIR, folder, "contact_record.json")
+        if not os.path.exists(record_path):
+            continue
+        with open(record_path) as f:
+            data = json.load(f)
+        households.append(HouseholdSummary(
+            id=data.get("id", folder),
+            name=data.get("name", ""),
+            aum=float(data.get("aum", 0)),
+            last_meeting_date=data.get("last_meeting_date", ""),
+            account_types=data.get("account_types", []),
+        ))
+    households.sort(key=lambda h: h.aum, reverse=True)
+    return households
+
+
+@app.get("/api/households/{household_id}")
+async def get_household(household_id: str):
+    record_path = os.path.join(DATA_DIR, household_id, "contact_record.json")
+    if not os.path.exists(record_path):
+        raise HTTPException(status_code=404, detail=f"Household {household_id} not found")
+    with open(record_path) as f:
+        return json.load(f)
+
+
+@app.post("/api/chat", response_model=ChatResponse)
 async def chat_endpoint(request: ChatRequest):
     graph = build_graph()
-    client_context = list_clients()
-    
-    # In a real app, we'd use thread_id for state
+    start_time = time.time()
+
+    context_prefix = ""
+    if request.household_id:
+        record_path = os.path.join(DATA_DIR, request.household_id, "contact_record.json")
+        if os.path.exists(record_path):
+            with open(record_path) as f:
+                rec = json.load(f)
+            context_prefix = f"Active household context: {rec.get('name')} ({request.household_id}). "
+
     state = {
-        "messages": [
-            SystemMessage(content=f"Available clients:\n{client_context}"),
-            HumanMessage(content=request.query)
-        ],
+        "messages": [HumanMessage(content=context_prefix + request.message)],
         "retry_count": 0,
-        "tool_results": []
+        "tool_results": [],
+        "household_id": request.household_id or "",
     }
-    
-    def generate():
-        start_time = time.time()
-        # For simplicity, we'll run the graph and then yield the result
-        # Streaming intermediate nodes is also possible with LangGraph
-        result = graph.invoke(state)
-        end_time = time.time()
-        
-        answer = result["final_answer"]
-        latency = (end_time - start_time) * 1000
-        
-        # Log run
-        log_run(request.query, "chat", [], answer, latency, 0)
-        
-        yield answer
 
-    return StreamingResponse(generate(), media_type="text/plain")
+    result = graph.invoke(state)
+    latency = (time.time() - start_time) * 1000
 
+    answer = result.get("final_answer", "")
+    tool_results = result.get("tool_results", [])
+
+    # Extract citations from answer text
+    citations = []
+    seen = set()
+    for m in re.finditer(r'\[([Hh]\d{3}):([^\]]+)\]', answer):
+        hid = m.group(1).upper()
+        src = m.group(2)
+        key = f"{hid}:{src}"
+        if key not in seen:
+            seen.add(key)
+            citations.append(CitationOut(household_id=hid, source=src, snippet=""))
+
+    # Extract code executions from tool_results
+    code_executions = []
+    for tr in tool_results:
+        if isinstance(tr, dict) and tr.get("tool") == "run_python":
+            code_executions.append(CodeExecution(
+                language="python",
+                code=tr.get("code", ""),
+                stdout=tr.get("output", "")
+            ))
+
+    inspector = InspectorData(
+        retrieval=[],
+        tool_calls=[
+            {"tool": tr.get("tool", "unknown"), "output_preview": str(tr.get("output", ""))[:100]}
+            for tr in tool_results if isinstance(tr, dict)
+        ],
+        latency_ms=latency,
+        tokens=0
+    )
+
+    log_run(
+        request.message,
+        "chat",
+        [t.get("tool", "") for t in tool_results if isinstance(t, dict)],
+        answer,
+        latency,
+        0
+    )
+
+    return ChatResponse(
+        answer=answer,
+        citations=citations,
+        code_executions=code_executions,
+        inspector=inspector
+    )
+
+
+# Legacy endpoints for backwards compat
 @app.get("/clients")
-async def get_clients():
-    return {"clients": list_clients().split("\n")}
+async def get_clients_legacy():
+    households = await get_households()
+    return {"clients": [f"ID: {h.id}, Name: {h.name}, AUM: ${h.aum:,.2f}" for h in households]}
+
 
 @app.get("/clients/{client_id}")
-async def get_client(client_id: str):
-    return json.loads(get_client_record(client_id))
+async def get_client_legacy(client_id: str):
+    return await get_household(client_id)
+
 
 @app.get("/audit")
 async def get_audit():
     import sqlite3
-    conn = sqlite3.connect("data/audit.db")
+    db_path = "data/audit.db"
+    if not os.path.exists(db_path):
+        return []
+    conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     c = conn.cursor()
     c.execute("SELECT * FROM agent_runs ORDER BY timestamp DESC LIMIT 20")
     rows = c.fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
 
 if __name__ == "__main__":
     import uvicorn

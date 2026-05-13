@@ -1,21 +1,23 @@
 {
   "id": "H006",
   "name": "Hernandez Family",
-  "age": 40,
+  "age": 61,
   "spouse": null,
-  "dependents": 3,
+  "dependents": 0,
   "employer": "Valencia, Smith and Le",
   "address": "514 Moore Alley Suite 828, Port Colleenhaven, PA 26572",
-  "risk_tolerance": "Aggressive",
-  "aum": 184305.06,
+  "risk_tolerance": "Moderate",
+  "aum": 185049.03,
   "account_types": [
-    "Brokerage"
+    "Brokerage",
+    "IRA",
+    "401k"
   ],
-  "last_meeting_date": "2026-03-14",
+  "last_meeting_date": "2025-08-14",
   "portfolio": {
-    "stocks": 0.8,
-    "bonds": 0.2,
-    "cash": 0.0
+    "stocks": 0.6,
+    "bonds": 0.3,
+    "cash": 0.1
   },
   "target_withdrawal_rate": 0.045
 }

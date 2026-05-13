@@ -1,23 +1,21 @@
 {
   "id": "H003",
   "name": "Taylor Family",
-  "age": 52,
-  "spouse": "Michelle",
-  "dependents": 1,
-  "employer": "Ramirez-Reid",
-  "address": "3419 Amanda Gardens Apt. 764, Lake Mark, WI 07832",
-  "risk_tolerance": "Moderate",
-  "aum": 581701.25,
+  "age": 55,
+  "spouse": "Michael",
+  "dependents": 0,
+  "employer": "Adams, Zuniga and Wong",
+  "address": "327 Nelson Route, Lake Mark, WI 07832",
+  "risk_tolerance": "Conservative",
+  "aum": 614524.04,
   "account_types": [
-    "Brokerage",
-    "IRA",
-    "401k"
+    "Brokerage"
   ],
-  "last_meeting_date": "2025-12-08",
+  "last_meeting_date": "2026-03-16",
   "portfolio": {
-    "stocks": 0.6,
-    "bonds": 0.3,
-    "cash": 0.1
+    "stocks": 0.3,
+    "bonds": 0.7,
+    "cash": 0.0
   },
   "target_withdrawal_rate": 0.045
 }

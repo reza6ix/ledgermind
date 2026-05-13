@@ -1,21 +1,21 @@
 {
   "id": "H002",
   "name": "Williams Family",
-  "age": 64,
-  "spouse": "Colin",
-  "dependents": 3,
-  "employer": "Munoz-Roman",
-  "address": "1849 Ray Squares, North Donnaport, CO 31013",
-  "risk_tolerance": "Conservative",
-  "aum": 3454531.52,
+  "age": 52,
+  "spouse": "Jessica",
+  "dependents": 2,
+  "employer": "Martinez, Nielsen and Miller",
+  "address": "310 Kendra Common Apt. 164, Reidstad, GA 49021",
+  "risk_tolerance": "Moderate",
+  "aum": 4479286.3,
   "account_types": [
     "Brokerage"
   ],
-  "last_meeting_date": "2025-10-18",
+  "last_meeting_date": "2025-12-15",
   "portfolio": {
-    "stocks": 0.3,
-    "bonds": 0.7,
-    "cash": 0.0
+    "stocks": 0.6,
+    "bonds": 0.3,
+    "cash": 0.1
   },
   "target_withdrawal_rate": 0.045
 }

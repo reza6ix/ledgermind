@@ -1,161 +1,203 @@
 import os
 import json
 import subprocess
+import tempfile
 from typing import List, Dict, Any
-from ledgermind.backend.app.storage.chroma_client import VectorStore
-from ledgermind.backend.app.retrieval.hybrid import HybridRetriever
+from app.storage.chroma_client import VectorStore
+from app.retrieval.hybrid import HybridRetriever
 
-vs = VectorStore()
-retriever = HybridRetriever(vs)
+# Lazy singletons
+_vs = None
+_retriever = None
+
+def _get_retriever():
+    global _vs, _retriever
+    if _vs is None:
+        _vs = VectorStore()
+        _retriever = HybridRetriever(_vs)
+    return _retriever
+
 
 def search_documents(query: str, client_id: str = None) -> str:
-    """Search for relevant document chunks."""
-    # If client_id is a name, try to find the ID
-    if client_id and not client_id.startswith("H"):
-        clients_dir = "data/clients"
-        for cid in os.listdir(clients_dir):
-            path = os.path.join(clients_dir, cid, "contact_record.json")
+    """Search for relevant document chunks from client files."""
+    retriever = _get_retriever()
+    data_dir = os.getenv("DATA_DIR", "data/clients")
+
+    if client_id and not client_id.upper().startswith("H"):
+        for cid in os.listdir(data_dir):
+            path = os.path.join(data_dir, cid, "contact_record.json")
             if os.path.exists(path):
-                with open(path, "r") as f:
+                with open(path) as f:
                     data = json.load(f)
-                    if client_id.lower() in data["name"].lower():
-                        client_id = cid
-                        break
-    
-    results = retriever.retrieve(query, client_id=client_id if client_id and client_id.startswith("H") else None)
+                if client_id.lower() in data.get("name", "").lower():
+                    client_id = cid
+                    break
+
+    # Validate client_id — reject non-household values like "all"
+    if client_id and client_id.upper().startswith("H") and len(client_id) == 4:
+        normalized_id = client_id.upper()
+    else:
+        normalized_id = None
+    results = retriever.retrieve(query, client_id=normalized_id, n_results=5)
+
     if not results:
         return "No relevant documents found."
-    
+
     output = []
     for r in results:
         source_id = r["metadata"]["source_id"]
-        chunk_id = r["id"]
+        hid = r["metadata"]["client_id"]
+        filename = source_id.split(":", 1)[-1] if ":" in source_id else source_id
         text = r["text"]
-        output.append(f"SOURCE [{source_id}:{chunk_id}]:\n{text}\n")
-    
+        score = r.get("hybrid_score", 0)
+        output.append(f"[{hid}:{filename}] (score={score:.3f}):\n{text}\n")
+
     return "\n---\n".join(output)
 
-def run_python(code: str) -> str:
-    """Execute Python code in a subprocess for quantitative analysis."""
-    # Prepend utils
-    full_code = """
-import json
-import os
+
+SANDBOX_PREAMBLE = '''import json, os, math, statistics
 import numpy as np
+import pandas as pd
+from datetime import datetime, timedelta
+
+_DATA_DIR = os.getenv("DATA_DIR", "data/clients")
 
 def get_all_clients():
     clients = []
-    clients_dir = "data/clients"
-    for client_id in os.listdir(clients_dir):
-        path = os.path.join(clients_dir, client_id, "contact_record.json")
+    if not os.path.isdir(_DATA_DIR):
+        return clients
+    for cid in sorted(os.listdir(_DATA_DIR)):
+        path = os.path.join(_DATA_DIR, cid, "contact_record.json")
         if os.path.exists(path):
-            with open(path, "r") as f:
+            with open(path) as f:
                 clients.append(json.load(f))
     return clients
 
 def get_client(client_id):
-    path = os.path.join("data/clients", client_id, "contact_record.json")
+    path = os.path.join(_DATA_DIR, client_id, "contact_record.json")
     if os.path.exists(path):
-        with open(path, "r") as f:
+        with open(path) as f:
             return json.load(f)
     return None
 
-""" + code
-    
-    temp_file = "temp_code.py"
-    with open(temp_file, "w") as f:
+'''
+
+
+def run_python(code: str) -> str:
+    """Execute Python code in a sandboxed subprocess for quantitative analysis."""
+    full_code = SANDBOX_PREAMBLE + "\n" + code
+
+    with tempfile.NamedTemporaryFile(suffix=".py", mode="w", delete=False) as f:
         f.write(full_code)
-    
+        tmp_path = f.name
+
     try:
+        env = os.environ.copy()
+        env["DATA_DIR"] = os.getenv("DATA_DIR", "data/clients")
         result = subprocess.run(
-            ["python3", temp_file],
-            capture_output=True,
-            text=True,
-            timeout=10
+            ["python3", tmp_path],
+            capture_output=True, text=True, timeout=10,
+            env=env, cwd=os.getcwd(),
         )
-        output = result.stdout
-        if result.stderr:
-            output += f"\nSTDERR: {result.stderr}"
+        output = result.stdout.strip()
+        if result.stderr.strip():
+            output += f"\nSTDERR: {result.stderr.strip()}"
         if not output and result.returncode != 0:
-            output = f"Execution failed with exit code {result.returncode}"
-        print(f"Python Output: {output}")
-        return output
+            output = f"Execution failed (exit code {result.returncode})"
+        return output or "(no output)"
+    except subprocess.TimeoutExpired:
+        return "Error: Code execution timed out after 10 seconds."
     except Exception as e:
-        print(f"Python Error: {str(e)}")
         return f"Error executing Python: {str(e)}"
     finally:
-        if os.path.exists(temp_file):
-            os.remove(temp_file)
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
 
 def list_clients() -> str:
-    """List all client households with their IDs and AUM."""
-    clients_dir = "data/clients"
+    """List all client households with IDs, names, AUM, last meeting dates."""
+    data_dir = os.getenv("DATA_DIR", "data/clients")
     output = []
-    for client_id in sorted(os.listdir(clients_dir)):
-        record_path = os.path.join(clients_dir, client_id, "contact_record.json")
-        if os.path.exists(record_path):
-            with open(record_path, "r") as f:
+    for cid in sorted(os.listdir(data_dir)):
+        path = os.path.join(data_dir, cid, "contact_record.json")
+        if os.path.exists(path):
+            with open(path) as f:
                 data = json.load(f)
-                output.append(f"ID: {client_id}, Name: {data['name']}, AUM: ${data['aum']:,.2f}")
+            output.append(
+                f"ID: {cid}, Name: {data['name']}, AUM: ${data['aum']:,.2f}, "
+                f"Last Meeting: {data.get('last_meeting_date', 'N/A')}, "
+                f"Risk: {data.get('risk_tolerance', 'N/A')}"
+            )
     return "\n".join(output)
 
+
 def get_client_record(client_id: str) -> str:
-    """Get the full contact record for a specific client."""
-    record_path = os.path.join("data/clients", client_id, "contact_record.json")
-    if os.path.exists(record_path):
-        with open(record_path, "r") as f:
+    """Get the full contact record JSON for a specific household."""
+    data_dir = os.getenv("DATA_DIR", "data/clients")
+    path = os.path.join(data_dir, client_id, "contact_record.json")
+    if os.path.exists(path):
+        with open(path) as f:
             return json.dumps(json.load(f), indent=2)
     return f"Client record for {client_id} not found."
+
 
 TOOLS = {
     "search_documents": search_documents,
     "run_python": run_python,
     "list_clients": list_clients,
-    "get_client_record": get_client_record
+    "get_client_record": get_client_record,
 }
+
 
 def get_tool_schemas():
     return [
         {
             "name": "search_documents",
-            "description": "Search for relevant document chunks from client files (meeting notes, statements, tax returns). Use this for factual questions about client history, discussions, or holdings details.",
+            "description": (
+                "Search client documents (meeting notes, statements, tax returns, insurance). "
+                "Returns text chunks with source citations [H000:filename]. "
+                "ALWAYS call this before answering factual questions. "
+                "Filter by client_id (e.g. 'H002') to restrict to one household."
+            ),
             "input_schema": {
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string", "description": "The search query."},
-                    "client_id": {"type": "string", "description": "Optional client ID to filter search."}
+                    "query": {"type": "string", "description": "Search query text."},
+                    "client_id": {"type": "string", "description": "Optional household ID filter, e.g. 'H002'."}
                 },
                 "required": ["query"]
             }
         },
         {
             "name": "run_python",
-            "description": "Execute Python code for quantitative analysis. The data is stored in 'data/clients/<client_id>/contact_record.json'. You must load these files yourself using the 'json' and 'os' modules. You can use 'os.listdir(\"data/clients\")' to get all client IDs. ALWAYS print the final result so it can be captured.",
+            "description": (
+                "Execute Python in a sandbox for quantitative analysis. "
+                "get_all_clients() returns all household JSON records. get_client(id) returns one. "
+                "numpy (np), pandas (pd), math, statistics, datetime available. "
+                "MUST print() the final result — stdout is captured and returned."
+            ),
             "input_schema": {
                 "type": "object",
                 "properties": {
-                    "code": {"type": "string", "description": "The Python code to execute. Must be self-contained and print the result."}
+                    "code": {"type": "string", "description": "Python code that print()s its result."}
                 },
                 "required": ["code"]
             }
         },
         {
             "name": "list_clients",
-            "description": "List all client households in the system with IDs and AUM.",
-            "input_schema": {
-                "type": "object",
-                "properties": {}
-            }
+            "description": "List all household IDs, names, AUM values, last meeting dates, and risk profiles.",
+            "input_schema": {"type": "object", "properties": {}}
         },
         {
             "name": "get_client_record",
-            "description": "Get the detailed JSON contact record for a specific client.",
+            "description": "Get the full JSON contact record for a specific household.",
             "input_schema": {
                 "type": "object",
                 "properties": {
-                    "client_id": {"type": "string", "description": "The ID of the client (e.g., 'H001')."}
+                    "client_id": {"type": "string", "description": "Household ID, e.g. 'H001'."}
                 },
                 "required": ["client_id"]
             }
-        }
+        },
     ]

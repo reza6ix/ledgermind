@@ -1,20 +1,20 @@
 {
   "id": "H007",
   "name": "Baker Family",
-  "age": 39,
+  "age": 70,
   "spouse": "Eric",
-  "dependents": 0,
+  "dependents": 3,
   "employer": "Ryan PLC",
   "address": "PSC 9570, Box 1543, APO AE 32072",
-  "risk_tolerance": "Conservative",
-  "aum": 305954.04,
+  "risk_tolerance": "Aggressive",
+  "aum": 199837.23,
   "account_types": [
     "Brokerage"
   ],
-  "last_meeting_date": "2025-12-16",
+  "last_meeting_date": "2025-08-24",
   "portfolio": {
-    "stocks": 0.3,
-    "bonds": 0.7,
+    "stocks": 0.8,
+    "bonds": 0.2,
     "cash": 0.0
   },
   "target_withdrawal_rate": 0.045

@@ -1,22 +1,20 @@
 {
   "id": "H004",
   "name": "Brown Family",
-  "age": 38,
+  "age": 52,
   "spouse": "Jeremy",
-  "dependents": 1,
+  "dependents": 2,
   "employer": "Trujillo Group",
   "address": "537 Wilkerson Row, Thomasberg, IA 98148",
-  "risk_tolerance": "Conservative",
-  "aum": 754763.15,
+  "risk_tolerance": "Aggressive",
+  "aum": 840855.18,
   "account_types": [
-    "Brokerage",
-    "IRA",
-    "401k"
+    "Brokerage"
   ],
-  "last_meeting_date": "2026-02-01",
+  "last_meeting_date": "2026-02-14",
   "portfolio": {
-    "stocks": 0.3,
-    "bonds": 0.7,
+    "stocks": 0.8,
+    "bonds": 0.2,
     "cash": 0.0
   },
   "target_withdrawal_rate": 0.045

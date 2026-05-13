@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: ledgermind-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: starter
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DATA_DIR
+        value: data/clients
+      - key: VECTOR_DB_PATH
+        value: data/chroma
+      - key: GROQ_MODEL
+        value: qwen/qwen3-32b
+    healthCheckPath: /api/households
+    autoDeploy: false

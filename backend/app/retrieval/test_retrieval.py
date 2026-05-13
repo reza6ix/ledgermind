@@ -1,5 +1,5 @@
-from ledgermind.backend.app.storage.chroma_client import VectorStore
-from ledgermind.backend.app.retrieval.hybrid import HybridRetriever
+from app.storage.chroma_client import VectorStore
+from app.retrieval.hybrid import HybridRetriever
 
 def main():
     vs = VectorStore()

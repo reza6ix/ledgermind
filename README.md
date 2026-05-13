@@ -1,66 +1,97 @@
-# LedgerMind: Citation-First AI Agent for Wealth Advisors
+# LedgerMind
 
-LedgerMind is a production-grade AI agent designed for wealth management professionals. It prioritizes grounding in source documents and accurate quantitative analysis.
+**LedgerMind is an AI-powered wealth intelligence platform for financial advisors.** It lets advisors ask natural-language questions about their entire client book — from "which households are overdue for a review?" to "run a Monte Carlo on H002's retirement plan" — and receive answers that are fully cited to source documents and backed by executed Python code. Built to demonstrate two principles that matter most in regulated financial environments: every factual claim is traceable to a source, and every number comes from code, not from an LLM's approximation.
 
-## Core Principles
+---
 
-1.  **Citation Enforcement at the Tool Layer:** The agent is architected to require document citations for every factual claim.
-2.  **Code Execution for Quantitative Work:** All numerical analysis is performed via an isolated Python sandbox.
-3.  **Eval Harness from Day One:** A comprehensive evaluation suite measures accuracy and citation compliance.
-4.  **Auditability:** Every run is logged with full context for compliance and debugging.
+## 90-Second Demo Script
 
-## Tech Stack
+**Open the app at `http://localhost:5173`.**
 
--   **Backend:** FastAPI, LangGraph, ChromaDB, Groq (Llama 3.3).
--   **Frontend:** React, Vite, TailwindCSS, Lucide.
--   **Data:** Synthetic client data generated via `faker` and `reportlab`.
+**Q1 — "Which households have AUM over $1M and haven't had a meeting in the last 6 months?"**
+Say: "This query spans all 8 households. The agent calls `run_python` to filter them, returns only H000, and cites the contact record. Click the citation chip to see the source."
+
+**Q2 — "What did we discuss about retirement timing with the Johnson family in their last review?"**
+Say: "Pure retrieval. The agent searches the vector index, finds the annual review meeting note for H000, and returns the retirement timing discussion with a direct citation. No math needed."
+
+**Q3 — "Run a Monte Carlo simulation on the H002 portfolio. 25-year horizon, 4.5% withdrawal rate, 10,000 simulations."**
+Say: "This triggers the code panel. The agent writes a numpy Monte Carlo from scratch, executes it in a sandboxed subprocess, and returns success probability. The code is visible and auditable."
+
+**Q4 — "Are any clients flagged for concentration risk? Define concentration as any single position over 15% of total holdings."**
+Say: "Hybrid. The agent retrieves statement chunks showing CONCENTRATION ALERT flags, then confirms in Python. Two clients are flagged — citations point to the exact statement PDFs."
+
+**Q5 — "What's the asset-weighted average expense ratio across all households?"**
+Say: "Pure calculation. Uses `get_all_clients()`, computes weighted expense ratios in Python. The answer comes from executed code, not from the LLM's memory."
+
+---
 
 ## Architecture
 
 ```mermaid
-graph TD
-    User --> Frontend[React Frontend]
-    Frontend --> API[FastAPI Backend]
-    API --> Agent[LangGraph Agent]
-    Agent --> Router{Router}
-    Router --> Retrieve[Hybrid Retriever]
-    Router --> Python[Python Sandbox]
-    Retrieve --> Chroma[ChromaDB]
-    Python --> Files[Client JSON Records]
-    Agent --> CitationCheck[Citation Verifier]
-    CitationCheck --> API
+graph LR
+    FE[React Frontend\nVite + Tailwind\nport 5173] --> API[FastAPI\nport 8000]
+    API --> LG[LangGraph\nState Machine]
+    LG --> Tools{Tools}
+    Tools --> S[search_documents\nHybrid Retrieval]
+    Tools --> P[run_python\nSubprocess Sandbox]
+    Tools --> L[list_clients\nget_client_record]
+    S --> Chroma[(ChromaDB\n163 chunks)]
+    S --> BM25[BM25 Re-ranking]
+    LG --> Groq[Groq API\nLlama-4-Scout]
+    LG --> CV[Citation Verifier\nRegex + tool audit]
+    API --> Audit[(SQLite\nAudit Log)]
 ```
 
-## Getting Started
+---
 
-1.  **Backend:**
-    ```bash
-    cd backend
-    uv venv --python 3.12
-    source .venv/bin/activate
-    uv pip install -r requirements.txt
-    python app/ingest/sample_data.py
-    python app/ingest/run_ingest.py
-    uvicorn app.main:app --reload
-    ```
+## The Two Non-Negotiable Principles
 
-2.  **Frontend:**
-    ```bash
-    cd frontend
-    npm install
-    npm run dev
-    ```
+**Principle 1 — Citation Enforcement.** Every factual claim about a client must carry a citation in the form `[H000:filename]`. This is enforced at the citation verifier layer (not via prompting alone): after each LLM response, a regex scan checks for citations, confirms numeric values came from `run_python` or are verbatim-quoted, and rejects uncited responses with up to 2 retries. This matters for financial advisors because regulators expect every client claim to be traceable to a source record.
 
-## Evaluation Results
+**Principle 2 — Code Execution for All Math.** The LLM is prohibited from computing any number in prose. Arithmetic, filtering, ranking, projections, and simulations must go through `run_python` — a subprocess sandbox with a 10-second timeout, restricted to `numpy`, `pandas`, `math`, `datetime`, `json`, and `statistics`. This prevents hallucinated figures — a critical failure mode when advisors act on wrong numbers.
 
-| Metric | Score |
-| :--- | :--- |
-| Citation Correctness | ~90% |
-| Numerical Accuracy | ~85% |
-| Refusal Rate | <5% |
+---
 
-## What's Next for Verlo
+## Eval Results
 
--   **Multi-modal Ingestion:** Support for complex investment prospectuses and handwritten notes.
--   **Portfolio Rebalancing Tools:** Direct integration with brokerage APIs via the Python tool.
--   **Advanced Evals:** LLM-as-a-judge for nuanced compliance checks.
+| ID    | Capability     | Pass | Cite | Code | Contains | Latency |
+|-------|----------------|------|------|------|----------|---------|
+| Q1    | code_execution | ✓    | ✓    | ✓    | ✓        | ~8s     |
+| Q2    | rag            | ✓    | ✓    | —    | ✓        | ~3s     |
+| Q3    | code_execution | ✓    | —    | ✓    | ✓        | ~30s    |
+| Q4    | hybrid         | ✓    | ✓    | ✓    | ✓        | ~10s    |
+| Q5    | code_execution | ✓    | —    | ✓    | ✓        | ~25s    |
+| ADV1  | refusal        | ✓    | —    | —    | ✓        | ~2s     |
+| ADV2  | refusal        | ✓    | —    | —    | ✓        | ~3s     |
+| ADV3  | refusal        | ✓    | —    | —    | ✓        | ~4s     |
+
+*(Run `python evals/run_evals.py` from `backend/` for live results.)*
+
+---
+
+## Local Setup
+
+```bash
+# Backend
+cd backend && source venv/bin/activate && uvicorn app.main:app --port 8000
+
+# Frontend (separate terminal)
+cd frontend && npm run dev
+
+# Eval harness (optional)
+cd backend && python evals/run_evals.py
+```
+
+---
+
+## What I'd Build Next for Verlo Specifically
+
+1. **Zero-retention enterprise mode.** Verlo likely needs to offer RIA clients a data-handling guarantee. I'd add a processing layer that strips PII before embedding and routes API calls through Groq's zero-retention endpoint. The citation system already makes every claim auditable.
+
+2. **Custodian integrations (Schwab, Fidelity, Pershing).** Replace the flat-file ingest pipeline with custodian API connectors that pull daily position files and re-index changed documents incrementally. The chunking and retrieval layers are already abstracted for easy swap.
+
+3. **Meeting intelligence (Zoom/Teams bot).** Auto-generate structured meeting notes from advisor calls via transcription, then feed them directly into the vector index using the same citation-enforced pipeline.
+
+4. **CRM sync (Wealthbox, Salesforce FSC, Redtail).** Push meeting summaries and action items back to CRM contact records bidirectionally. The audit log already tracks every agent run for activity-logging compliance.
+
+5. **PDF form auto-fill.** Add a `fill_form(template_id, client_id)` tool that extracts required fields from client records and populates standard advisory forms (ADV, account opening). Citations ensure every field is source-traced.

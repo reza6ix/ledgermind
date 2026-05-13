@@ -2,7 +2,7 @@ import os
 import json
 from typing import List
 from pypdf import PdfReader
-from ledgermind.backend.app.ingest.chunking import chunk_text, Chunk
+from app.ingest.chunking import chunk_text, Chunk
 
 def load_pdf(file_path: str) -> str:
     reader = PdfReader(file_path)

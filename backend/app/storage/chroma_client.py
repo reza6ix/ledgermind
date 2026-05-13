@@ -2,7 +2,7 @@ import chromadb
 from chromadb.utils import embedding_functions
 import os
 from typing import List, Dict
-from ledgermind.backend.app.ingest.chunking import Chunk
+from app.ingest.chunking import Chunk
 
 CHROMA_DATA_PATH = "data/chroma"
 

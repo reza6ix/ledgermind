@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import SyntaxHighlighter from 'react-syntax-highlighter';
 import { vs } from 'react-syntax-highlighter/dist/esm/styles/hljs';
-import { User, Bot, FileText, Code, ChevronDown, ChevronRight, Users, Activity, X } from 'lucide-react';
+import { User, Bot, FileText, Code, ChevronDown, ChevronRight, Users, Activity, X, RefreshCw, CheckCircle } from 'lucide-react';
 
 // Use relative /api path — proxied by Vite to http://localhost:8000
 const API_BASE = '/api';
@@ -234,6 +234,8 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [reindexing, setReindexing] = useState(false);
+  const [reindexDone, setReindexDone] = useState(false);
   const [modalCitation, setModalCitation] = useState<Citation | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -243,6 +245,13 @@ export default function App() {
       .then(data => setHouseholds(data))
       .catch(console.error);
   }, []);
+
+  // Clear chat and reindex state whenever the active household changes
+  useEffect(() => {
+    setMessages([]);
+    setInput('');
+    setReindexDone(false);
+  }, [activeHousehold]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -301,6 +310,36 @@ export default function App() {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
+    }
+  };
+
+  const reindexHousehold = async () => {
+    if (!activeHousehold || reindexing) return;
+    setReindexing(true);
+    setReindexDone(false);
+    try {
+      const res = await fetch(`${API_BASE}/households/${activeHousehold.id}/reindex`, {
+        method: 'POST',
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      // Refresh the household list to reflect any AUM changes
+      const refreshed = await fetch(`${API_BASE}/households`).then(r => r.json());
+      setHouseholds(refreshed);
+      const updated = refreshed.find((h: Household) => h.id === activeHousehold.id);
+      if (updated) setActiveHousehold(updated);
+      setReindexDone(true);
+      // Add a system message into the chat confirming reindex
+      const sysMsg: Message = {
+        role: 'assistant',
+        content: `Data refreshed for ${activeHousehold.name}. ${data.chunks_added} document chunks re-indexed. You can now ask questions about the latest data.`,
+        timestamp: new Date().toISOString(),
+      };
+      setMessages([sysMsg]);
+    } catch (err) {
+      console.error('Reindex failed:', err);
+    } finally {
+      setReindexing(false);
     }
   };
 
@@ -381,6 +420,28 @@ export default function App() {
             <span className="text-xs text-gray-400 font-mono">
               AUM: {fmtAUM(activeHousehold.aum)} · {activeHousehold.account_types.join(', ')}
             </span>
+          )}
+          {/* Spacer */}
+          <div className="flex-1" />
+          {/* Reindex button — only shown when a specific household is selected */}
+          {activeHousehold && (
+            <button
+              onClick={reindexHousehold}
+              disabled={reindexing}
+              title="Re-index documents for this household (use after updating files)"
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border transition-colors ${
+                reindexDone
+                  ? 'border-green-200 text-green-700 bg-green-50'
+                  : 'border-gray-200 text-gray-500 hover:border-gray-300 hover:text-gray-700 disabled:opacity-50'
+              }`}
+            >
+              {reindexDone
+                ? <><CheckCircle size={12} /> Up to date</>
+                : reindexing
+                ? <><RefreshCw size={12} className="animate-spin" /> Re-indexing…</>
+                : <><RefreshCw size={12} /> Refresh data</>
+              }
+            </button>
           )}
         </div>
 

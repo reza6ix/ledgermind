@@ -101,6 +101,71 @@ async def get_household(household_id: str):
         return json.load(f)
 
 
+@app.put("/api/households/{household_id}")
+async def update_household(household_id: str, body: dict):
+    """
+    Update contact_record.json for a household.
+    Accepts a partial or full JSON body — only provided keys are updated.
+    The structured JSON is read live on every query, so changes are reflected immediately.
+    For document changes (PDFs, meeting notes), call POST /api/households/{id}/reindex afterward.
+    """
+    record_path = os.path.join(DATA_DIR, household_id, "contact_record.json")
+    if not os.path.exists(record_path):
+        raise HTTPException(status_code=404, detail=f"Household {household_id} not found")
+
+    with open(record_path) as f:
+        current = json.load(f)
+
+    # Merge: only update keys that were provided
+    current.update(body)
+
+    with open(record_path, "w") as f:
+        json.dump(current, f, indent=2)
+
+    return {"status": "ok", "updated": list(body.keys()), "record": current}
+
+
+@app.post("/api/households/{household_id}/reindex")
+async def reindex_household(household_id: str):
+    """
+    Delete all existing ChromaDB chunks for this household and re-ingest all their documents.
+    Use this after:
+    - Uploading a new statement PDF
+    - Updating a meeting note
+    - Adding a new document to the client folder
+    The contact_record.json is also re-indexed so portfolio changes appear in semantic search.
+    """
+    from app.storage.chroma_client import VectorStore
+    from app.ingest.pipeline import process_client_docs
+    from app.agent.tools import _vs  # reuse the module-level singleton
+
+    client_dir = os.path.join(DATA_DIR, household_id)
+    if not os.path.isdir(client_dir):
+        raise HTTPException(status_code=404, detail=f"Household {household_id} not found")
+
+    # Step 1: Delete all existing chunks for this household from ChromaDB
+    collection = _vs.collection
+    existing = collection.get(where={"client_id": household_id})
+    if existing["ids"]:
+        collection.delete(ids=existing["ids"])
+        deleted_count = len(existing["ids"])
+    else:
+        deleted_count = 0
+
+    # Step 2: Re-ingest all documents for this household
+    new_chunks = process_client_docs(household_id, client_dir)
+    if new_chunks:
+        _vs.add_chunks(new_chunks)
+
+    return {
+        "status": "ok",
+        "household_id": household_id,
+        "chunks_deleted": deleted_count,
+        "chunks_added": len(new_chunks),
+        "documents_processed": list({c.metadata["source_id"].split(":", 1)[-1] for c in new_chunks}),
+    }
+
+
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat_endpoint(request: ChatRequest):
     graph = build_graph()

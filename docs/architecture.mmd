@@ -1,0 +1,28 @@
+flowchart LR
+    User["👤 Advisor"] --> FE["React + Vite\nport 5173"]
+    FE -->|"POST /api/chat\n(SSE stream)"| API["FastAPI\nport 8000"]
+    API --> LG["LangGraph\nState Machine"]
+
+    LG --> CM["call_model\nGroq LLM"]
+    CM -->|"tool call"| ET["execute_tools"]
+    ET -->|"tool result"| CM
+    CM -->|"final draft"| VC["verify_citations\nregex enforcer"]
+    VC -->|"retry if no cites"| CM
+    VC -->|"pass"| API
+
+    ET --> SD["search_documents\nHybrid Retrieval"]
+    ET --> RP["run_python\nsubprocess sandbox"]
+    ET --> LC["list_clients\nget_client_record"]
+
+    SD --> Chroma["ChromaDB\n163 chunks"]
+    SD --> BM25["BM25\nre-ranking"]
+    RP -->|"stdout + base64 charts"| ET
+
+    CM --> Groq["Groq API\nllama-4-scout"]
+    API --> SQLite["SQLite\naudit log"]
+
+    style FE fill:#EFF6FF,stroke:#2563EB
+    style API fill:#F0FDF4,stroke:#16A34A
+    style VC fill:#FEF3C7,stroke:#D97706
+    style Groq fill:#FDF4FF,stroke:#9333EA
+    style Chroma fill:#FFF7ED,stroke:#EA580C

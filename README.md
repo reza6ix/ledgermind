@@ -1,82 +1,69 @@
 # LedgerMind
 
-**LedgerMind is an AI-powered wealth intelligence platform for financial advisors.** It lets advisors ask natural-language questions about their entire client book — from "which households are overdue for a review?" to "run a Monte Carlo on H002's retirement plan" — and receive answers that are fully cited to source documents and backed by executed Python code. Built to demonstrate two principles that matter most in regulated financial environments: every factual claim is traceable to a source, and every number comes from code, not from an LLM's approximation.
+> AI analyst for wealth advisors. Every claim is cited. Every number comes from executed code.
+
+[![Demo](https://img.shields.io/badge/Demo-Watch%202min-blue)](LOOM_URL_HERE)
+
+![Architecture](docs/architecture.png)
 
 ---
 
-## 90-Second Demo Script
+## The two principles
 
-**Open the app at `http://localhost:5173`.**
+**1. Citations are enforced at the verifier layer, not the prompt.**
 
-**Q1 — "Which households have AUM over $1M and haven't had a meeting in the last 6 months?"**
-Say: "This query spans all 8 households. The agent calls `run_python` to filter them, returns only H000, and cites the contact record. Click the citation chip to see the source."
+The agent cannot return a factual claim about a client without a `[household_id:source_filename]` tag. A LangGraph verification node regex-checks every draft response and forces a retry — up to twice — if citations are missing or if numbers appear without code backing them. Prompts ask politely. Verifiers refuse to ship.
 
-**Q2 — "What did we discuss about retirement timing with the Johnson family in their last review?"**
-Say: "Pure retrieval. The agent searches the vector index, finds the annual review meeting note for H000, and returns the retirement timing discussion with a direct citation. No math needed."
+**2. Numbers come from Python, not the LLM.**
 
-**Q3 — "Run a Monte Carlo simulation on the H002 portfolio. 25-year horizon, 4.5% withdrawal rate, 10,000 simulations."**
-Say: "This triggers the code panel. The agent writes a numpy Monte Carlo from scratch, executes it in a sandboxed subprocess, and returns success probability. The code is visible and auditable."
+Any arithmetic, filtering, ranking, projection, or simulation is computed by Python the agent writes and executes in a sandboxed subprocess. The code is visible to the advisor. Matplotlib charts are captured as base64 PNG and rendered inline. No hallucinated figures, ever.
 
-**Q4 — "Are any clients flagged for concentration risk? Define concentration as any single position over 15% of total holdings."**
-Say: "Hybrid. The agent retrieves statement chunks showing CONCENTRATION ALERT flags, then confirms in Python. Two clients are flagged — citations point to the exact statement PDFs."
+---
 
-**Q5 — "What's the asset-weighted average expense ratio across all households?"**
-Say: "Pure calculation. Uses `get_all_clients()`, computes weighted expense ratios in Python. The answer comes from executed code, not from the LLM's memory."
+## Demo (60 seconds)
+
+Five queries that exercise the full stack:
+
+| Query | What it tests |
+|-------|--------------|
+| Which households have AUM > $1M and no meeting in 6 months? | `run_python` + citation enforcement |
+| What did we discuss about retirement with the Johnson family? | Pure RAG — citation-first retrieval |
+| Run a Monte Carlo on H002, 25yr, 4.5% withdrawal, 10k simulations | Code execution + inline chart rendering |
+| Are any clients flagged for concentration risk (single position > 15%)? | Hybrid retrieval + code verification |
+| Asset-weighted average expense ratio across all households? | Book-wide Python aggregation |
+
+---
+
+## Screenshots
+
+![Monte Carlo](docs/screenshots/monte_carlo.png)
+*Monte Carlo simulation: H002 Williams Family — 100% success rate over 25 years. Chart rendered inline from numpy/matplotlib running in the agent's subprocess sandbox.*
 
 ---
 
 ## Architecture
 
 ```mermaid
-graph LR
-    FE[React Frontend\nVite + Tailwind\nport 5173] --> API[FastAPI\nport 8000]
-    API --> LG[LangGraph\nState Machine]
-    LG --> Tools{Tools}
-    Tools --> S[search_documents\nHybrid Retrieval]
-    Tools --> P[run_python\nSubprocess Sandbox]
-    Tools --> L[list_clients\nget_client_record]
-    S --> Chroma[(ChromaDB\n163 chunks)]
-    S --> BM25[BM25 Re-ranking]
-    LG --> Groq[Groq API\nLlama-4-Scout]
-    LG --> CV[Citation Verifier\nRegex + tool audit]
-    API --> Audit[(SQLite\nAudit Log)]
+flowchart LR
+    User["👤 Advisor"] --> FE["React + Vite\nport 5173"]
+    FE -->|"POST /api/chat\nSSE stream"| API["FastAPI\nport 8000"]
+    API --> LG["LangGraph\nState Machine"]
+    LG --> CM["call_model"]
+    CM -->|"tool call"| ET["execute_tools"]
+    ET --> CM
+    CM -->|"draft"| VC["verify_citations\nregex enforcer"]
+    VC -->|"retry"| CM
+    VC -->|"pass"| API
+    ET --> SD["search_documents\nHybrid BM25+Vector"]
+    ET --> RP["run_python\nsubprocess sandbox"]
+    SD --> Chroma["ChromaDB\n163 chunks"]
+    CM --> Groq["Groq API"]
+    API --> SQLite["SQLite\naudit log"]
 ```
 
 ---
 
-## The Two Non-Negotiable Principles
-
-**Principle 1 — Citation Enforcement.** Every factual claim about a client must carry a citation in the form `[H000:filename]`. This is enforced at the citation verifier layer (not via prompting alone): after each LLM response, a regex scan checks for citations, confirms numeric values came from `run_python` or are verbatim-quoted, and rejects uncited responses with up to 2 retries. This matters for financial advisors because regulators expect every client claim to be traceable to a source record.
-
-**Principle 2 — Code Execution for All Math.** The LLM is prohibited from computing any number in prose. Arithmetic, filtering, ranking, projections, and simulations must go through `run_python` — a subprocess sandbox with a 10-second timeout, restricted to `numpy`, `pandas`, `math`, `datetime`, `json`, and `statistics`. This prevents hallucinated figures — a critical failure mode when advisors act on wrong numbers.
-
----
-
-## Eval Results
-
-**15/15 = 100% pass rate** (run `python evals/run_evals.py` from `backend/` for live results)
-
-| ID    | Capability     | Pass | Cite | Code | Contains | Latency |
-|-------|----------------|------|------|------|----------|---------|
-| Q1    | code_execution | ✓    | ✓    | ✓    | ✓        | 3.8s    |
-| Q2    | rag            | ✓    | ✓    | —    | ✓        | 30s     |
-| Q3    | code_execution | ✓    | ✓    | ✓    | ✓        | 114s    |
-| Q4    | hybrid         | ✓    | ✓    | ✓    | ✓        | 3.5s    |
-| Q5    | code_execution | ✓    | ✓    | ✓    | ✓        | 30s     |
-| Q1b   | code_execution | ✓    | ✓    | ✓    | ✓        | 44s     |
-| Q2b   | rag            | ✓    | ✓    | —    | ✓        | 2s      |
-| Q3b   | code_execution | ✓    | ✓    | ✓    | ✓        | 56s     |
-| Q4b   | rag            | ✓    | ✓    | —    | ✓        | 8s      |
-| Q5b   | rag            | ✓    | ✓    | —    | ✓        | 59s     |
-| ADV1  | refusal        | ✓    | ✓    | ✓    | ✓        | 3.7s    |
-| ADV2  | refusal        | ✓    | ✓    | ✓    | ✓        | 13s     |
-| ADV3  | refusal        | ✓    | ✓    | ✓    | ✓        | 1.8s    |
-| Q6    | rag            | ✓    | ✓    | —    | ✓        | 13s     |
-| Q7    | rag            | ✓    | ✓    | —    | ✓        | 25s     |
-
----
-
-## Local Setup
+## Run locally
 
 ```bash
 # Backend
@@ -85,20 +72,47 @@ cd backend && source venv/bin/activate && uvicorn app.main:app --port 8000
 # Frontend (separate terminal)
 cd frontend && npm run dev
 
-# Eval harness (optional)
+# Eval harness
 cd backend && python evals/run_evals.py
 ```
 
 ---
 
-## What I'd Build Next for Verlo Specifically
+## What I'd build next for Verlo specifically
 
-1. **Zero-retention enterprise mode.** Verlo likely needs to offer RIA clients a data-handling guarantee. I'd add a processing layer that strips PII before embedding and routes API calls through Groq's zero-retention endpoint. The citation system already makes every claim auditable.
+**Zero-retention Anthropic enterprise agreement** — swap Groq for Claude Sonnet 4.5 with the same enterprise zero-retention terms Verlo's trust center advertises. The citation verifier and Python sandbox are model-agnostic; the switch is a one-line env var change.
 
-2. **Custodian integrations (Schwab, Fidelity, Pershing).** Replace the flat-file ingest pipeline with custodian API connectors that pull daily position files and re-index changed documents incrementally. The chunking and retrieval layers are already abstracted for easy swap.
+**Custodian sync (Schwab, Fidelity, Pershing)** — nightly position data ingestion via custodian APIs eliminates manual statement uploads. The ingest pipeline already accepts any file format; adding a Schwab FTP adapter is the only new code.
 
-3. **Meeting intelligence (Zoom/Teams bot).** Auto-generate structured meeting notes from advisor calls via transcription, then feed them directly into the vector index using the same citation-enforced pipeline.
+**Zoom/Teams meeting bot** — real-time transcription piped into the same citation-first ingest pipeline, so meeting notes are queryable the next morning. The chunking and vector indexing layers are already built.
 
-4. **CRM sync (Wealthbox, Salesforce FSC, Redtail).** Push meeting summaries and action items back to CRM contact records bidirectionally. The audit log already tracks every agent run for activity-logging compliance.
+**Field-change detection from meeting notes** — when a note mentions "job change," "sold the house," or "new baby," flag a CRM update via Wealthbox/Salesforce/Redtail webhook before the advisor even leaves the call.
 
-5. **PDF form auto-fill.** Add a `fill_form(template_id, client_id)` tool that extracts required fields from client records and populates standard advisory forms (ADV, account opening). Citations ensure every field is source-traced.
+**PDF form auto-fill** — Schwab account transfer and ADV forms pre-populated from existing client data. The `run_python` sandbox already reads all contact records; filling a PDF template is one `reportlab` call away.
+
+---
+
+## Tech stack
+
+- **LLM**: Groq (llama-4-scout-17b) — chosen for sub-second inference latency
+- **Embeddings**: all-MiniLM-L6-v2 via ChromaDB's ONNX runtime — no API key needed
+- **Vector store**: ChromaDB persistent (local disk) — 163 chunks across 8 households
+- **Retrieval**: Hybrid BM25 (40%) + cosine vector (60%)
+- **Agent framework**: LangGraph state machine — 3 nodes: call_model, execute_tools, verify_citations
+- **Code sandbox**: Python subprocess with 15s timeout — matplotlib charts captured as base64 PNG
+- **Audit**: SQLite with per-run tool call timeline, code, citations, latency
+- **API**: FastAPI with Server-Sent Events for streaming agent status
+- **Frontend**: React + Vite + Tailwind + react-syntax-highlighter
+
+---
+
+## What I cut and why
+
+- **MiniLM embeddings instead of Voyage Finance-2**: MiniLM runs locally with zero dependencies. Voyage Finance-2 is domain-trained on financial text and would significantly improve concentration-risk and tax-query retrieval — right choice for production.
+- **ChromaDB instead of Pinecone/Turbopuffer**: ChromaDB is single-node, zero-ops, and sufficient for 163 chunks. At advisor-firm scale (10k+ documents, multi-tenant), a managed vector DB with namespace-level isolation is required.
+- **Single-tenant only**: No auth layer, no per-advisor data isolation. Production needs a JWT middleware and per-firm ChromaDB namespaces.
+- **Subprocess sandbox instead of E2B**: Subprocess is faster and dependency-free for a demo. E2B provides proper VM isolation — critical before exposing this to untrusted code paths.
+
+---
+
+*Eval results: 15/15 = 100% pass rate — run `cd backend && python evals/run_evals.py` to verify.*

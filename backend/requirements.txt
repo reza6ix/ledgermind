@@ -13,6 +13,8 @@ reportlab
 python-multipart
 numpy
 pandas
+matplotlib
+seaborn
 python-dotenv
 rank_bm25
 pypdf

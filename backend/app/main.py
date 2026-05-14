@@ -52,6 +52,7 @@ class CodeExecution(BaseModel):
     language: str
     code: str
     stdout: str
+    charts: List[str] = []  # base64 PNG strings
 
 
 class InspectorData(BaseModel):
@@ -203,14 +204,15 @@ async def chat_endpoint(request: ChatRequest):
             seen.add(key)
             citations.append(CitationOut(household_id=hid, source=src, snippet=""))
 
-    # Extract code executions from tool_results
+    # Extract code executions (including charts) from tool_results
     code_executions = []
     for tr in tool_results:
         if isinstance(tr, dict) and tr.get("tool") == "run_python":
             code_executions.append(CodeExecution(
                 language="python",
                 code=tr.get("code", ""),
-                stdout=tr.get("output", "")
+                stdout=tr.get("output", ""),
+                charts=tr.get("charts", [])
             ))
 
     inspector = InspectorData(

@@ -26,6 +26,7 @@ interface CodeExecution {
   language: string;
   code: string;
   stdout: string;
+  charts: string[];  // base64 PNG
 }
 
 interface InspectorData {
@@ -144,6 +145,17 @@ function CodePanel({ executions }: { executions: CodeExecution[] }) {
               <pre className="px-3 py-2 text-xs font-mono text-gray-700 bg-white whitespace-pre-wrap">{ex.stdout}</pre>
             </>
           )}
+          {ex.charts && ex.charts.length > 0 && ex.charts.map((chart, ci) => (
+            <div key={ci} className="border-t border-gray-100 px-3 py-2">
+              <img
+                src={`data:image/png;base64,${chart}`}
+                alt="Generated chart"
+                className="w-full rounded"
+                style={{ maxWidth: '100%' }}
+              />
+              <div className="text-xs text-gray-400 mt-1 font-mono">Generated chart</div>
+            </div>
+          ))}
         </div>
       ))}
     </div>

@@ -51,7 +51,21 @@ def search_documents(query: str, client_id: str = None) -> str:
     return "\n---\n".join(output)
 
 
-SANDBOX_PREAMBLE = '''import json, os, math, statistics
+_CHART_SENTINEL = "<<__LM_CHARTS__>>"
+
+SANDBOX_PREAMBLE = '''import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+try:
+    import seaborn as sns
+    _sns_style = "seaborn-v0_8-darkgrid"
+    try:
+        plt.style.use(_sns_style)
+    except Exception:
+        pass
+except ImportError:
+    pass
+import json, os, math, statistics
 import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta
@@ -78,10 +92,29 @@ def get_client(client_id):
 
 '''
 
+# Appended after user code — captures any open matplotlib figures as base64 PNG
+_SANDBOX_POSTAMBLE = '''
+import base64 as _b64, io as _io
+_charts = []
+try:
+    for _fnum in plt.get_fignums():
+        _fig = plt.figure(_fnum)
+        _buf = _io.BytesIO()
+        _fig.savefig(_buf, format="png", dpi=150, bbox_inches="tight", facecolor="white")
+        _buf.seek(0)
+        _charts.append(_b64.b64encode(_buf.read()).decode("ascii"))
+        plt.close(_fig)
+except Exception as _e:
+    pass
+if _charts:
+    import json as _json
+    print("''' + _CHART_SENTINEL + '''" + _json.dumps(_charts))
+'''
+
 
 def run_python(code: str) -> str:
-    """Execute Python code in a sandboxed subprocess for quantitative analysis."""
-    full_code = SANDBOX_PREAMBLE + "\n" + code
+    """Execute Python code in a sandboxed subprocess. Returns JSON with stdout + base64 charts."""
+    full_code = SANDBOX_PREAMBLE + "\n" + code + "\n" + _SANDBOX_POSTAMBLE
 
     with tempfile.NamedTemporaryFile(suffix=".py", mode="w", delete=False) as f:
         f.write(full_code)
@@ -92,19 +125,37 @@ def run_python(code: str) -> str:
         env["DATA_DIR"] = os.getenv("DATA_DIR", "data/clients")
         result = subprocess.run(
             ["python3", tmp_path],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True, text=True, timeout=15,
             env=env, cwd=os.getcwd(),
         )
-        output = result.stdout.strip()
+        raw_out = result.stdout
+
+        # Separate stdout from chart data
+        charts = []
+        if _CHART_SENTINEL in raw_out:
+            parts = raw_out.split(_CHART_SENTINEL, 1)
+            stdout_text = parts[0].strip()
+            try:
+                charts = json.loads(parts[1].strip())
+            except Exception:
+                charts = []
+        else:
+            stdout_text = raw_out.strip()
+
         if result.stderr.strip():
-            output += f"\nSTDERR: {result.stderr.strip()}"
-        if not output and result.returncode != 0:
-            output = f"Execution failed (exit code {result.returncode})"
-        return output or "(no output)"
+            stdout_text += f"\nSTDERR: {result.stderr.strip()}"
+        if not stdout_text and result.returncode != 0:
+            stdout_text = f"Execution failed (exit code {result.returncode})"
+
+        # Return structured JSON so execute_tools can extract charts
+        return json.dumps({
+            "stdout": stdout_text or "(no output)",
+            "charts": charts,
+        })
     except subprocess.TimeoutExpired:
-        return "Error: Code execution timed out after 10 seconds."
+        return json.dumps({"stdout": "Error: Code execution timed out after 15 seconds.", "charts": []})
     except Exception as e:
-        return f"Error executing Python: {str(e)}"
+        return json.dumps({"stdout": f"Error executing Python: {str(e)}", "charts": []})
     finally:
         if os.path.exists(tmp_path):
             os.remove(tmp_path)

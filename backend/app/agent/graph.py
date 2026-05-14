@@ -202,17 +202,29 @@ def execute_tools(state: AgentState):
         tool_args = tool_call["args"]
         print(f"[TOOL] {tool_name}({list(tool_args.keys())})")
 
-        output = TOOLS[tool_name](**tool_args) if tool_name in TOOLS else f"Tool '{tool_name}' not found."
+        raw_output = TOOLS[tool_name](**tool_args) if tool_name in TOOLS else f"Tool '{tool_name}' not found."
 
-        output_str = str(output)
+        # run_python returns structured JSON with stdout + charts
+        charts = []
+        display_output = str(raw_output)
+        if tool_name == "run_python":
+            try:
+                parsed = json.loads(raw_output)
+                if isinstance(parsed, dict):
+                    display_output = parsed.get("stdout", "(no output)")
+                    charts = parsed.get("charts", [])
+            except Exception:
+                display_output = str(raw_output)
+
         new_tool_results.append({
             "tool": tool_name,
             "args": tool_args,
-            "output": output_str,
+            "output": display_output,
             "code": tool_args.get("code", "") if tool_name == "run_python" else "",
+            "charts": charts,
         })
-        # Truncate tool output to stay within TPM limits
-        truncated = output_str[:3000] + "...[truncated]" if len(output_str) > 3000 else output_str
+        # Feed only stdout to the agent — don't bloat context with base64 chart data
+        truncated = display_output[:3000] + "...[truncated]" if len(display_output) > 3000 else display_output
         new_messages.append(ToolMessage(content=truncated, tool_call_id=tool_call["id"]))
 
     return {

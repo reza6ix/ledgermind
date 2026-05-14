@@ -2,9 +2,11 @@ import os
 import re
 import time
 import json
-from typing import List, Optional
-from fastapi import FastAPI, HTTPException
+import asyncio
+from typing import List, Optional, AsyncIterator
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage
@@ -168,33 +170,11 @@ async def reindex_household(household_id: str):
     }
 
 
-@app.post("/api/chat", response_model=ChatResponse)
-async def chat_endpoint(request: ChatRequest):
-    graph = build_graph()
-    start_time = time.time()
-
-    context_prefix = ""
-    if request.household_id:
-        record_path = os.path.join(DATA_DIR, request.household_id, "contact_record.json")
-        if os.path.exists(record_path):
-            with open(record_path) as f:
-                rec = json.load(f)
-            context_prefix = f"Active household context: {rec.get('name')} ({request.household_id}). "
-
-    state = {
-        "messages": [HumanMessage(content=context_prefix + request.message)],
-        "retry_count": 0,
-        "tool_results": [],
-        "household_id": request.household_id or "",
-    }
-
-    result = graph.invoke(state)
-    latency = (time.time() - start_time) * 1000
-
+def _build_response(request: ChatRequest, result: dict, latency: float) -> ChatResponse:
+    """Build the ChatResponse from a completed graph result."""
     answer = result.get("final_answer", "")
     tool_results = result.get("tool_results", [])
 
-    # Extract citations from answer text
     citations = []
     seen = set()
     for m in re.finditer(r'\[([Hh]\d{3}):([^\]]+)\]', answer):
@@ -205,7 +185,6 @@ async def chat_endpoint(request: ChatRequest):
             seen.add(key)
             citations.append(CitationOut(household_id=hid, source=src, snippet=""))
 
-    # Extract code executions (including charts) from tool_results
     code_executions = []
     for tr in tool_results:
         if isinstance(tr, dict) and tr.get("tool") == "run_python":
@@ -245,6 +224,95 @@ async def chat_endpoint(request: ChatRequest):
         code_executions=code_executions,
         inspector=inspector
     )
+
+
+def _sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+# Node → human readable status mapping
+_NODE_STATUS = {
+    "call_model": ("planning", "Thinking…"),
+    "execute_tools": ("executing_tool", "Running analysis…"),
+    "verify_citations": ("verifying", "Verifying citations…"),
+}
+
+
+@app.post("/api/chat")
+async def chat_endpoint(request: ChatRequest):
+    """SSE streaming chat endpoint. Yields status events then a final result event."""
+    graph = build_graph()
+    start_time = time.time()
+
+    context_prefix = ""
+    if request.household_id:
+        record_path = os.path.join(DATA_DIR, request.household_id, "contact_record.json")
+        if os.path.exists(record_path):
+            with open(record_path) as f:
+                rec = json.load(f)
+            context_prefix = f"Active household context: {rec.get('name')} ({request.household_id}). "
+
+    state = {
+        "messages": [HumanMessage(content=context_prefix + request.message)],
+        "retry_count": 0,
+        "tool_results": [],
+        "household_id": request.household_id or "",
+    }
+
+    async def generate():
+        yield _sse("status", {"phase": "retrieving", "detail": "Searching client documents…"})
+
+        result = None
+        tool_count = 0
+
+        # Accumulated state — built from node updates so we don't run graph twice
+        accumulated = {**state, "tool_results": [], "final_answer": "", "citations_verified": False}
+
+        try:
+            for event in graph.stream(state, stream_mode="updates"):
+                for node_name, node_output in event.items():
+                    # Merge node output into accumulated state
+                    if isinstance(node_output, dict):
+                        for k, v in node_output.items():
+                            if k == "tool_results" and isinstance(v, list):
+                                accumulated["tool_results"] = accumulated.get("tool_results", []) + v
+                            else:
+                                accumulated[k] = v
+
+                    # Emit status events
+                    if node_name == "execute_tools":
+                        tool_count += 1
+                        new_results = node_output.get("tool_results", []) if isinstance(node_output, dict) else []
+                        tools_run = [tr.get("tool", "") for tr in new_results if isinstance(tr, dict)]
+                        if "run_python" in tools_run:
+                            yield _sse("status", {"phase": "executing_tool", "detail": "Executing Python analysis…"})
+                        elif "search_documents" in tools_run:
+                            yield _sse("status", {"phase": "executing_tool", "detail": "Found sources, reading context…"})
+                    elif node_name == "verify_citations":
+                        yield _sse("status", {"phase": "verifying", "detail": "Verifying citations…"})
+                    elif node_name == "call_model" and tool_count > 0:
+                        yield _sse("status", {"phase": "planning", "detail": "Writing response…"})
+
+            result = accumulated
+
+        except Exception as e:
+            yield _sse("status", {"phase": "done", "detail": f"Error: {str(e)[:80]}"})
+            yield _sse("result", {"answer": f"Error: {str(e)}", "citations": [], "code_executions": [], "inspector": {"retrieval": [], "tool_calls": [], "latency_ms": 0, "tokens": 0}})
+            return
+
+        if not result or not result.get("final_answer"):
+            result = graph.invoke(state)
+
+        latency = (time.time() - start_time) * 1000
+        response = _build_response(request, result, latency)
+
+        yield _sse("status", {"phase": "done", "detail": f"Done in {latency:.0f}ms"})
+        yield _sse("result", response.model_dump())
+
+    return StreamingResponse(generate(), media_type="text/event-stream", headers={
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+    })
 
 
 # Legacy endpoints for backwards compat

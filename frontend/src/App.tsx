@@ -250,6 +250,7 @@ export default function App() {
   const [reindexing, setReindexing] = useState(false);
   const [reindexDone, setReindexDone] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
+  const [streamStatus, setStreamStatus] = useState<{ phase: string; detail: string } | null>(null);
   const [modalCitation, setModalCitation] = useState<Citation | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -283,40 +284,71 @@ export default function App() {
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setLoading(true);
+    setStreamStatus({ phase: 'retrieving', detail: 'Searching documents…' });
 
     try {
-      const body = {
-        message: text,
-        household_id: activeHousehold?.id || null,
-      };
+      const body = { message: text, household_id: activeHousehold?.id || null };
       const res = await fetch(`${API_BASE}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
 
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.body) throw new Error('No response body');
 
-      const data: AgentResponse = await res.json();
-      const assistantMsg: Message = {
-        role: 'assistant',
-        content: data.answer,
-        timestamp: new Date().toISOString(),
-        agentData: data,
-      };
-      setMessages(prev => [...prev, assistantMsg]);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        // Parse SSE events from buffer
+        const events = buffer.split('\n\n');
+        buffer = events.pop() ?? '';
+
+        for (const eventBlock of events) {
+          if (!eventBlock.trim()) continue;
+          const lines = eventBlock.split('\n');
+          let eventType = 'message';
+          let dataLine = '';
+          for (const line of lines) {
+            if (line.startsWith('event: ')) eventType = line.slice(7).trim();
+            if (line.startsWith('data: ')) dataLine = line.slice(6).trim();
+          }
+          if (!dataLine) continue;
+
+          try {
+            const payload = JSON.parse(dataLine);
+            if (eventType === 'status') {
+              setStreamStatus(payload);
+            } else if (eventType === 'result') {
+              const data = payload as AgentResponse;
+              setMessages(prev => [...prev, {
+                role: 'assistant',
+                content: data.answer,
+                timestamp: new Date().toISOString(),
+                agentData: data,
+              }]);
+              setStreamStatus(null);
+            }
+          } catch (_) { /* malformed event, skip */ }
+        }
+      }
     } catch (err) {
-      const errMsg: Message = {
+      setMessages(prev => [...prev, {
         role: 'assistant',
         content: `Error: ${err instanceof Error ? err.message : 'Unknown error'}`,
         timestamp: new Date().toISOString(),
         error: true,
-      };
-      setMessages(prev => [...prev, errMsg]);
+      }]);
+      setStreamStatus(null);
     } finally {
       setLoading(false);
+      setStreamStatus(null);
     }
   };
 
@@ -484,15 +516,22 @@ export default function App() {
                 <Bot size={14} className="text-white" />
               </div>
               <div className="bg-gray-50 border border-gray-200 px-4 py-3 rounded">
-                <div className="flex gap-1">
-                  {[0, 1, 2].map(i => (
-                    <div
-                      key={i}
-                      className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
-                      style={{ animationDelay: `${i * 0.15}s` }}
-                    />
-                  ))}
-                </div>
+                {streamStatus ? (
+                  <div className="flex items-center gap-2 text-xs text-gray-600">
+                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                    <span className="font-mono">{streamStatus.detail}</span>
+                  </div>
+                ) : (
+                  <div className="flex gap-1">
+                    {[0, 1, 2].map(i => (
+                      <div
+                        key={i}
+                        className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
+                        style={{ animationDelay: `${i * 0.15}s` }}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

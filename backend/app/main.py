@@ -13,6 +13,7 @@ load_dotenv()
 
 from app.agent.graph import build_graph
 from app.storage.audit_log import log_run, init_db
+from fastapi.responses import JSONResponse
 
 app = FastAPI(title="LedgerMind API")
 
@@ -225,14 +226,18 @@ async def chat_endpoint(request: ChatRequest):
         tokens=0
     )
 
-    log_run(
-        request.message,
-        "chat",
-        [t.get("tool", "") for t in tool_results if isinstance(t, dict)],
-        answer,
-        latency,
-        0
-    )
+    try:
+        log_run(
+            query=request.message,
+            household_id=request.household_id or "",
+            tool_results=tool_results,
+            final_answer=answer,
+            citations=[f"{c.household_id}:{c.source}" for c in citations],
+            latency_ms=latency,
+        )
+    except Exception as _log_err:
+        import sys
+        print(f"[AUDIT LOG ERROR] {_log_err}", file=sys.stderr)
 
     return ChatResponse(
         answer=answer,
@@ -255,7 +260,12 @@ async def get_client_legacy(client_id: str):
 
 
 @app.get("/audit")
-async def get_audit():
+async def get_audit_legacy():
+    return await get_audit_runs(limit=20)
+
+
+@app.get("/api/audit")
+async def get_audit_runs(limit: int = 50):
     import sqlite3
     db_path = "data/audit.db"
     if not os.path.exists(db_path):
@@ -263,10 +273,51 @@ async def get_audit():
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     c = conn.cursor()
-    c.execute("SELECT * FROM agent_runs ORDER BY timestamp DESC LIMIT 20")
+    c.execute(
+        "SELECT id, timestamp, household_id, query, tool_calls, citations, latency_ms, tokens_in, tokens_out "
+        "FROM agent_runs ORDER BY timestamp DESC LIMIT ?",
+        (limit,)
+    )
     rows = c.fetchall()
     conn.close()
-    return [dict(row) for row in rows]
+
+    result = []
+    for row in rows:
+        d = dict(row)
+        d["tool_calls"] = json.loads(d["tool_calls"] or "[]")
+        d["citations"] = json.loads(d["citations"] or "[]")
+        # Attach household name if we have it
+        if d.get("household_id"):
+            rp = os.path.join(DATA_DIR, d["household_id"], "contact_record.json")
+            if os.path.exists(rp):
+                with open(rp) as f:
+                    d["household_name"] = json.load(f).get("name", d["household_id"])
+            else:
+                d["household_name"] = d["household_id"]
+        else:
+            d["household_name"] = "Book-wide"
+        result.append(d)
+    return result
+
+
+@app.get("/api/audit/{run_id}")
+async def get_audit_run(run_id: str):
+    import sqlite3
+    db_path = "data/audit.db"
+    if not os.path.exists(db_path):
+        raise HTTPException(status_code=404, detail="Audit DB not found")
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT * FROM agent_runs WHERE id = ?", (run_id,))
+    row = c.fetchone()
+    conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
+    d = dict(row)
+    d["tool_calls"] = json.loads(d["tool_calls"] or "[]")
+    d["citations"] = json.loads(d["citations"] or "[]")
+    return d
 
 
 if __name__ == "__main__":

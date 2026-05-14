@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import SyntaxHighlighter from 'react-syntax-highlighter';
 import { vs } from 'react-syntax-highlighter/dist/esm/styles/hljs';
-import { User, Bot, FileText, Code, ChevronDown, ChevronRight, Users, Activity, X, RefreshCw, CheckCircle } from 'lucide-react';
+import { User, Bot, FileText, Code, ChevronDown, ChevronRight, Users, Activity, X, RefreshCw, CheckCircle, Layers } from 'lucide-react';
+import { AuditDrawer } from './components/AuditDrawer';
 
 // Use relative /api path — proxied by Vite to http://localhost:8000
 const API_BASE = '/api';
@@ -248,6 +249,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [reindexing, setReindexing] = useState(false);
   const [reindexDone, setReindexDone] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false);
   const [modalCitation, setModalCitation] = useState<Citation | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -435,6 +437,13 @@ export default function App() {
           )}
           {/* Spacer */}
           <div className="flex-1" />
+          {/* Audit log button — always visible */}
+          <button
+            onClick={() => setAuditOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-gray-200 text-gray-500 hover:border-gray-300 hover:text-gray-700 transition-colors"
+          >
+            <Layers size={12} /> Audit Log
+          </button>
           {/* Reindex button — only shown when a specific household is selected */}
           {activeHousehold && (
             <button
@@ -519,6 +528,9 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {/* ── Audit Drawer ───────────────────────────────────────────── */}
+      {auditOpen && <AuditDrawer onClose={() => setAuditOpen(false)} />}
 
       {/* ── Citation Modal ──────────────────────────────────────────── */}
       {modalCitation && (

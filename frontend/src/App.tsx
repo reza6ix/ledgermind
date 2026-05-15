@@ -6,7 +6,6 @@ import { AuditDrawer } from './components/AuditDrawer';
 import { DataPanel } from './components/DataPanel';
 import { SuggestedQuestions } from './components/SuggestedQuestions';
 
-// Use relative /api path — proxied by Vite to http://localhost:8000
 const API_BASE = '/api';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -29,7 +28,7 @@ interface CodeExecution {
   language: string;
   code: string;
   stdout: string;
-  charts: string[];  // base64 PNG
+  charts: string[];
 }
 
 interface InspectorData {
@@ -78,13 +77,15 @@ function daysSince(s: string) {
 
 function CitationChip({ citation, onClick }: { citation: Citation; onClick: () => void }) {
   const ext = citation.source.split('.').pop()?.toLowerCase();
-  const typeColor = ext === 'pdf' ? 'bg-orange-50 text-orange-700 border-orange-200'
-    : ext === 'md' ? 'bg-green-50 text-green-700 border-green-200'
-    : 'bg-blue-50 text-blue-700 border-blue-200';
+  const typeColor = ext === 'pdf'
+    ? 'bg-orange-50 text-orange-700 border-orange-200'
+    : ext === 'md'
+    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+    : 'bg-stone-100 text-stone-600 border-stone-200';
   return (
     <button
       onClick={onClick}
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-xs font-mono hover:opacity-80 transition-opacity ${typeColor}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-mono hover:opacity-80 transition-opacity ${typeColor}`}
     >
       <FileText size={10} />
       {citation.household_id}:{citation.source}
@@ -98,18 +99,18 @@ function CitationModal({ citation, onClose }: { citation: Citation; onClose: () 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
       <div
-        className="bg-white rounded border border-gray-200 max-w-xl w-full p-5 shadow-lg"
+        className="bg-white rounded-xl border border-stone-200 max-w-xl w-full p-5 shadow-xl"
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3">
-          <span className="font-mono text-sm font-bold text-gray-700">
+          <span className="font-mono text-sm font-bold text-stone-700">
             [{citation.household_id}:{citation.source}]
           </span>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700">
+          <button onClick={onClose} className="text-stone-400 hover:text-stone-700">
             <X size={16} />
           </button>
         </div>
-        <div className="text-sm text-gray-600 bg-gray-50 rounded p-3 font-mono whitespace-pre-wrap border border-gray-100">
+        <div className="text-sm text-stone-600 bg-[#FAFAF8] rounded-lg p-3 font-mono whitespace-pre-wrap border border-stone-100">
           {citation.snippet || '(Chunk content not available in this preview)'}
         </div>
       </div>
@@ -123,9 +124,9 @@ function CodePanel({ executions }: { executions: CodeExecution[] }) {
   const [open, setOpen] = useState(true);
   if (!executions.length) return null;
   return (
-    <div className="mt-3 border border-gray-200 rounded text-xs">
+    <div className="mt-3 border border-stone-200/80 rounded-lg text-xs overflow-hidden">
       <button
-        className="w-full flex items-center gap-2 px-3 py-2 text-gray-600 hover:bg-gray-50 font-medium"
+        className="w-full flex items-center gap-2 px-3 py-2 text-stone-500 hover:bg-stone-50 font-medium"
         onClick={() => setOpen(!open)}
       >
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
@@ -133,30 +134,30 @@ function CodePanel({ executions }: { executions: CodeExecution[] }) {
         Python Execution ({executions.length})
       </button>
       {open && executions.map((ex, i) => (
-        <div key={i} className="border-t border-gray-100">
-          <div className="px-3 py-1 text-gray-400 bg-gray-50 text-xs font-mono">Code</div>
+        <div key={i} className="border-t border-stone-100">
+          <div className="px-3 py-1 text-stone-400 bg-[#FAFAF8] text-xs font-mono">Code</div>
           <SyntaxHighlighter
             language="python"
             style={vs}
-            customStyle={{ margin: 0, fontSize: '11px', background: '#fafafa', padding: '8px 12px' }}
+            customStyle={{ margin: 0, fontSize: '11px', background: '#fafaf8', padding: '8px 12px' }}
           >
             {ex.code || '# (code not captured)'}
           </SyntaxHighlighter>
           {ex.stdout && (
             <>
-              <div className="px-3 py-1 text-gray-400 bg-gray-50 text-xs font-mono">Output</div>
-              <pre className="px-3 py-2 text-xs font-mono text-gray-700 bg-white whitespace-pre-wrap">{ex.stdout}</pre>
+              <div className="px-3 py-1 text-stone-400 bg-[#FAFAF8] text-xs font-mono">Output</div>
+              <pre className="px-3 py-2 text-xs font-mono text-stone-700 bg-white whitespace-pre-wrap">{ex.stdout}</pre>
             </>
           )}
           {ex.charts && ex.charts.length > 0 && ex.charts.map((chart, ci) => (
-            <div key={ci} className="border-t border-gray-100 px-3 py-2">
+            <div key={ci} className="border-t border-stone-100 px-3 py-2">
               <img
                 src={`data:image/png;base64,${chart}`}
                 alt="Generated chart"
-                className="w-full rounded"
+                className="w-full rounded-lg"
                 style={{ maxWidth: '100%' }}
               />
-              <div className="text-xs text-gray-400 mt-1 font-mono">Generated chart</div>
+              <div className="text-xs text-stone-400 mt-1 font-mono">Generated chart</div>
             </div>
           ))}
         </div>
@@ -171,9 +172,9 @@ function SourcesPanel({ citations, onCitationClick }: { citations: Citation[]; o
   const [open, setOpen] = useState(true);
   if (!citations.length) return null;
   return (
-    <div className="mt-3 border border-gray-200 rounded text-xs">
+    <div className="mt-3 border border-stone-200/80 rounded-lg text-xs overflow-hidden">
       <button
-        className="w-full flex items-center gap-2 px-3 py-2 text-gray-600 hover:bg-gray-50 font-medium"
+        className="w-full flex items-center gap-2 px-3 py-2 text-stone-500 hover:bg-stone-50 font-medium"
         onClick={() => setOpen(!open)}
       >
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
@@ -181,7 +182,7 @@ function SourcesPanel({ citations, onCitationClick }: { citations: Citation[]; o
         Sources ({citations.length})
       </button>
       {open && (
-        <div className="px-3 py-2 flex flex-wrap gap-1 border-t border-gray-100">
+        <div className="px-3 py-2 flex flex-wrap gap-1 border-t border-stone-100">
           {citations.map((c, i) => (
             <CitationChip key={i} citation={c} onClick={() => onCitationClick(c)} />
           ))}
@@ -198,18 +199,21 @@ function MessageBubble({ msg, onCitationClick }: { msg: Message; onCitationClick
   return (
     <div className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}>
       {!isUser && (
-        <div className="w-7 h-7 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0 mt-1">
+        <div
+          className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 mt-1"
+          style={{ background: 'linear-gradient(to bottom, #FF7F50, #F04000)' }}
+        >
           <Bot size={14} className="text-white" />
         </div>
       )}
       <div className={`max-w-2xl ${isUser ? 'max-w-md' : ''}`}>
         <div
-          className={`px-4 py-3 rounded text-sm leading-relaxed ${
+          className={`px-4 py-3 rounded-xl text-sm leading-relaxed ${
             isUser
-              ? 'bg-[#2563EB] text-white'
+              ? 'bg-stone-900 text-white'
               : msg.error
               ? 'bg-red-50 border border-red-200 text-red-800'
-              : 'bg-gray-50 border border-gray-200 text-gray-900'
+              : 'bg-[#FAFAF8] border border-stone-200/80 text-stone-900'
           }`}
         >
           <div className="whitespace-pre-wrap">{msg.content}</div>
@@ -223,18 +227,18 @@ function MessageBubble({ msg, onCitationClick }: { msg: Message; onCitationClick
             <CodePanel executions={msg.agentData.code_executions} />
           </div>
         )}
-        <div className="text-xs text-gray-400 mt-1 px-1 font-mono">
+        <div className="text-xs text-stone-400 mt-1 px-1 font-mono">
           {new Date(msg.timestamp).toLocaleTimeString()}
           {msg.agentData && (
-            <span className="ml-2 text-gray-300">
+            <span className="ml-2 text-stone-300">
               {msg.agentData.inspector.latency_ms.toFixed(0)}ms
             </span>
           )}
         </div>
       </div>
       {isUser && (
-        <div className="w-7 h-7 rounded-full bg-gray-200 flex items-center justify-center flex-shrink-0 mt-1">
-          <User size={14} className="text-gray-600" />
+        <div className="w-7 h-7 rounded-full bg-stone-200 flex items-center justify-center flex-shrink-0 mt-1">
+          <User size={14} className="text-stone-600" />
         </div>
       )}
     </div>
@@ -264,7 +268,6 @@ export default function App() {
       .catch(console.error);
   }, []);
 
-  // Clear chat, data panel, and reindex state whenever household changes
   useEffect(() => {
     setMessages([]);
     setInput('');
@@ -272,7 +275,6 @@ export default function App() {
     setDataPanelOpen(false);
   }, [activeHousehold]);
 
-  // Called by DataPanel when a household record is saved
   const handleHouseholdUpdated = (updated: Household) => {
     setHouseholds(prev => prev.map(h => h.id === updated.id ? updated : h).sort((a, b) => b.aum - a.aum));
     setActiveHousehold(updated);
@@ -316,7 +318,6 @@ export default function App() {
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
 
-        // Parse SSE events from buffer
         const events = buffer.split('\n\n');
         buffer = events.pop() ?? '';
 
@@ -379,13 +380,11 @@ export default function App() {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      // Refresh the household list to reflect any AUM changes
       const refreshed = await fetch(`${API_BASE}/households`).then(r => r.json());
       setHouseholds(refreshed);
       const updated = refreshed.find((h: Household) => h.id === activeHousehold.id);
       if (updated) setActiveHousehold(updated);
       setReindexDone(true);
-      // Add a system message into the chat confirming reindex
       const sysMsg: Message = {
         role: 'assistant',
         content: `Data refreshed for ${activeHousehold.name}. ${data.chunks_added} document chunks re-indexed. You can now ask questions about the latest data.`,
@@ -404,34 +403,38 @@ export default function App() {
     : 'Book-wide Query';
 
   return (
-    <div
-      className="flex h-screen bg-white text-gray-900"
-      style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
-    >
+    <div className="flex h-screen text-stone-900" style={{ background: '#F5F3EF', fontFamily: "'Inter', system-ui, sans-serif" }}>
+
       {/* ── Sidebar ─────────────────────────────────────────────────── */}
-      <div className="w-56 border-r border-gray-200 flex flex-col flex-shrink-0">
-        <div className="px-4 py-3 border-b border-gray-200">
-          <div className="text-xs font-bold tracking-widest uppercase text-gray-500">LedgerMind</div>
-          <div className="text-xs text-gray-400 mt-0.5">AI Wealth Intelligence</div>
+      <div className="w-56 border-r flex flex-col flex-shrink-0" style={{ borderColor: 'rgba(0,0,0,0.07)', background: '#F5F3EF' }}>
+
+        {/* Logo */}
+        <div className="px-4 py-4 border-b" style={{ borderColor: 'rgba(0,0,0,0.07)' }}>
+          <div className="font-serif text-lg text-stone-900 leading-tight" style={{ fontFamily: "'Linux Libertine', Georgia, serif" }}>
+            LedgerMind
+          </div>
+          <div className="text-[10px] font-medium uppercase tracking-[0.2em] text-stone-400 mt-0.5">
+            AI Wealth Intelligence
+          </div>
         </div>
 
         <div className="px-3 pt-3 pb-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-            <Users size={12} /> Households
+          <div className="flex items-center gap-1.5 text-[10px] font-medium text-stone-400 uppercase tracking-[0.2em] mb-2">
+            <Users size={11} /> Households
           </div>
         </div>
 
         {/* Book-wide option */}
         <button
           onClick={() => setActiveHousehold(null)}
-          className={`mx-2 mb-1 px-3 py-2 rounded text-left transition-colors text-xs ${
+          className={`mx-2 mb-1 px-3 py-2 rounded-lg text-left transition-colors ${
             !activeHousehold
-              ? 'bg-[#2563EB] text-white'
-              : 'text-gray-600 hover:bg-gray-100'
+              ? 'bg-stone-900 text-white'
+              : 'text-stone-600 hover:bg-stone-200/60'
           }`}
         >
-          <div className="font-medium">All Households</div>
-          <div className={`text-xs ${!activeHousehold ? 'text-blue-100' : 'text-gray-400'}`}>
+          <div className="text-xs font-medium">All Households</div>
+          <div className={`text-xs mt-0.5 ${!activeHousehold ? 'text-stone-400' : 'text-stone-400'}`}>
             Book-wide queries
           </div>
         </button>
@@ -444,8 +447,8 @@ export default function App() {
               <button
                 key={h.id}
                 onClick={() => setActiveHousehold(h)}
-                className={`w-full px-3 py-2 rounded text-left transition-colors mb-0.5 ${
-                  isActive ? 'bg-[#2563EB] text-white' : 'hover:bg-gray-100 text-gray-700'
+                className={`w-full px-3 py-2.5 rounded-lg text-left transition-colors mb-0.5 ${
+                  isActive ? 'bg-stone-900 text-white' : 'hover:bg-stone-200/60 text-stone-700'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -454,10 +457,10 @@ export default function App() {
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0 ml-1" title="No meeting > 6 months" />
                   )}
                 </div>
-                <div className={`text-xs font-mono mt-0.5 ${isActive ? 'text-blue-100' : 'text-gray-400'}`}>
+                <div className={`text-xs font-mono mt-0.5 ${isActive ? 'text-stone-400' : 'text-stone-400'}`}>
                   {fmtAUM(h.aum)}
                 </div>
-                <div className={`text-xs mt-0.5 ${isActive ? 'text-blue-200' : 'text-gray-400'}`}>
+                <div className={`text-xs mt-0.5 ${isActive ? 'text-stone-500' : 'text-stone-400'}`}>
                   {fmtDate(h.last_meeting_date)}
                 </div>
               </button>
@@ -467,44 +470,43 @@ export default function App() {
       </div>
 
       {/* ── Main Chat ───────────────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 bg-white">
+
         {/* Header */}
-        <div className="px-6 py-3 border-b border-gray-200 flex items-center gap-3">
-          <Activity size={16} className="text-[#2563EB]" />
-          <span className="text-sm font-semibold text-gray-700">{chatHeader}</span>
+        <div className="px-6 py-3 border-b flex items-center gap-3" style={{ borderColor: 'rgba(0,0,0,0.07)' }}>
+          <Activity size={16} style={{ color: '#FE5E0A' }} />
+          <span className="text-sm font-semibold text-stone-800">{chatHeader}</span>
           {activeHousehold && (
-            <span className="text-xs text-gray-400 font-mono">
+            <span className="text-xs text-stone-400 font-mono">
               AUM: {fmtAUM(activeHousehold.aum)} · {activeHousehold.account_types.join(', ')}
             </span>
           )}
-          {/* Spacer */}
           <div className="flex-1" />
-          {/* Audit log button — always visible */}
+
           <button
             onClick={() => setAuditOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-gray-200 text-gray-500 hover:border-gray-300 hover:text-gray-700 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 text-stone-500 hover:border-stone-300 hover:text-stone-700 hover:bg-stone-50 transition-colors"
           >
             <Layers size={12} /> Audit Log
           </button>
-          {/* Manage Data button — only for a specific household */}
+
           {activeHousehold && (
             <button
               onClick={() => setDataPanelOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-gray-200 text-gray-500 hover:border-gray-300 hover:text-gray-700 transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 text-stone-500 hover:border-stone-300 hover:text-stone-700 hover:bg-stone-50 transition-colors"
             >
               <Database size={12} /> Manage Data
             </button>
           )}
-          {/* Reindex button — only shown when a specific household is selected */}
+
           {activeHousehold && (
             <button
               onClick={reindexHousehold}
               disabled={reindexing}
-              title="Re-index documents for this household (use after updating files)"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border transition-colors ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 reindexDone
-                  ? 'border-green-200 text-green-700 bg-green-50'
-                  : 'border-gray-200 text-gray-500 hover:border-gray-300 hover:text-gray-700 disabled:opacity-50'
+                  ? 'border-emerald-200 text-emerald-700 bg-emerald-50'
+                  : 'border-stone-200 text-stone-500 hover:border-stone-300 hover:text-stone-700 disabled:opacity-50'
               }`}
             >
               {reindexDone
@@ -518,18 +520,21 @@ export default function App() {
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto py-6 space-y-6">
+        <div className="flex-1 overflow-y-auto py-6 space-y-6 bg-white">
           {messages.length === 0 && (
             <div className="flex flex-col h-full">
-              {/* Empty state hero */}
-              <div className="flex-1 flex flex-col items-center justify-center text-gray-400 select-none px-6 pb-4">
-                <Bot size={40} className="mb-3 opacity-20" />
-                <p className="text-sm">
+              <div className="flex-1 flex flex-col items-center justify-center select-none px-6 pb-4">
+                <div
+                  className="w-10 h-10 rounded-full flex items-center justify-center mb-4 opacity-20"
+                  style={{ background: 'linear-gradient(to bottom, #FF7F50, #F04000)' }}
+                >
+                  <Bot size={20} className="text-white" />
+                </div>
+                <p className="text-sm text-stone-500">
                   {activeHousehold ? `Ask about ${activeHousehold.name}` : 'Ask about your full client book'}
                 </p>
-                <p className="text-xs mt-1 text-gray-300">Every answer is cited. Every number comes from executed code.</p>
+                <p className="text-xs mt-1 text-stone-300">Every answer is cited. Every number comes from executed code.</p>
               </div>
-              {/* Suggested questions */}
               <SuggestedQuestions
                 household={activeHousehold}
                 onSelect={q => { setInput(q); }}
@@ -544,13 +549,16 @@ export default function App() {
           ))}
           {loading && (
             <div className="flex gap-3 justify-start px-6">
-              <div className="w-7 h-7 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0 mt-1">
+              <div
+                className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 mt-1"
+                style={{ background: 'linear-gradient(to bottom, #FF7F50, #F04000)' }}
+              >
                 <Bot size={14} className="text-white" />
               </div>
-              <div className="bg-gray-50 border border-gray-200 px-4 py-3 rounded">
+              <div className="bg-[#FAFAF8] border border-stone-200/80 px-4 py-3 rounded-xl">
                 {streamStatus ? (
-                  <div className="flex items-center gap-2 text-xs text-gray-600">
-                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                  <div className="flex items-center gap-2 text-xs text-stone-500">
+                    <div className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: '#FE5E0A' }} />
                     <span className="font-mono">{streamStatus.detail}</span>
                   </div>
                 ) : (
@@ -558,7 +566,7 @@ export default function App() {
                     {[0, 1, 2].map(i => (
                       <div
                         key={i}
-                        className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
+                        className="w-1.5 h-1.5 bg-stone-300 rounded-full animate-bounce"
                         style={{ animationDelay: `${i * 0.15}s` }}
                       />
                     ))}
@@ -571,12 +579,14 @@ export default function App() {
         </div>
 
         {/* Input */}
-        <div className="px-6 py-4 border-t border-gray-200">
+        <div className="px-6 py-4 border-t bg-white" style={{ borderColor: 'rgba(0,0,0,0.07)' }}>
           <div className="flex gap-2">
             <textarea
               rows={1}
-              className="flex-1 border border-gray-300 rounded px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-transparent resize-none"
-              style={{ fontFamily: 'inherit' }}
+              className="flex-1 border border-stone-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:border-transparent resize-none bg-[#FAFAF8] text-stone-900 placeholder:text-stone-400"
+              style={{ fontFamily: 'inherit', focusRingColor: '#FE5E0A' } as React.CSSProperties}
+              onFocus={e => { e.target.style.boxShadow = '0 0 0 3px rgba(254,94,10,0.15)'; e.target.style.borderColor = 'rgba(254,94,10,0.4)'; }}
+              onBlur={e => { e.target.style.boxShadow = ''; e.target.style.borderColor = ''; }}
               placeholder={
                 activeHousehold
                   ? `Ask about ${activeHousehold.name}…`
@@ -589,12 +599,12 @@ export default function App() {
             <button
               onClick={sendMessage}
               disabled={loading || !input.trim()}
-              className="bg-[#2563EB] text-white px-5 py-2 rounded text-sm font-semibold hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="btn-orange px-5 py-2 rounded-xl text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Send
             </button>
           </div>
-          <div className="text-xs text-gray-400 mt-1.5">
+          <div className="text-xs text-stone-400 mt-1.5">
             Shift+Enter for newline · Citations are required for all factual claims
           </div>
         </div>

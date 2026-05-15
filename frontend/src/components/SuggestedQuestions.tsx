@@ -22,7 +22,6 @@ function daysSince(s: string): number {
 
 function getSuggestions(household: Household | null): Suggestion[] {
   if (!household) {
-    // Book-wide suggestions
     return [
       { label: 'Overdue meetings', query: "Which households have AUM over $1M and haven't had a meeting in the last 6 months?", tag: 'meeting' },
       { label: 'Concentration risk', query: "Are any clients flagged for concentration risk? Define as any single position over 15% of total holdings.", tag: 'risk' },
@@ -74,8 +73,8 @@ function getSuggestions(household: Household | null): Suggestion[] {
 const tagColors: Record<string, string> = {
   analysis: 'bg-blue-50 text-blue-600',
   risk: 'bg-red-50 text-red-600',
-  meeting: 'bg-green-50 text-green-700',
-  planning: 'bg-purple-50 text-purple-600',
+  meeting: 'bg-emerald-50 text-emerald-700',
+  planning: 'bg-orange-50 text-orange-600',
 };
 
 interface Props {
@@ -89,8 +88,8 @@ export function SuggestedQuestions({ household, onSelect, disabled }: Props) {
 
   return (
     <div className="px-6 pb-4">
-      <div className="flex items-center gap-1.5 text-xs text-gray-400 mb-2.5">
-        <Zap size={11} />
+      <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.2em] text-stone-400 mb-2.5">
+        <Zap size={11} style={{ color: '#FE5E0A' }} />
         <span>Suggested</span>
       </div>
       <div className="grid grid-cols-2 gap-1.5">
@@ -99,14 +98,14 @@ export function SuggestedQuestions({ household, onSelect, disabled }: Props) {
             key={i}
             onClick={() => !disabled && onSelect(s.query)}
             disabled={disabled}
-            className="text-left px-3 py-2 rounded border border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="text-left px-3 py-2.5 rounded-xl border border-stone-200 hover:border-stone-300 hover:bg-stone-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <div className="flex items-center gap-1.5 mb-0.5">
-              <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${tagColors[s.tag]}`}>
+              <span className={`text-xs px-1.5 py-0.5 rounded-md font-medium ${tagColors[s.tag]}`}>
                 {s.tag}
               </span>
             </div>
-            <div className="text-xs text-gray-700 leading-snug">{s.label}</div>
+            <div className="text-xs text-stone-700 leading-snug">{s.label}</div>
           </button>
         ))}
       </div>

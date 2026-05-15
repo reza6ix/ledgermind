@@ -4,6 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LedgerMind</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.cdnfonts.com/css/linux-libertine" rel="stylesheet">
+    <style>
+      body { font-family: 'Inter', system-ui, sans-serif; }
+      .font-serif { font-family: 'Linux Libertine', Georgia, serif; }
+      ::selection { background: #FE5E0A; color: #fff; }
+      .btn-orange {
+        background: linear-gradient(to bottom, #FF7F50, #F04000);
+        border: 1px solid #E1450C;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.25);
+        color: white;
+        transition: all 0.2s ease;
+      }
+      .btn-orange:hover:not(:disabled) {
+        background: linear-gradient(to bottom, #FF8F60, #E53A00);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 20px rgba(254,94,10,0.3), 0 2px 4px rgba(0,0,0,0.2);
+      }
+      .btn-orange:active { transform: translateY(0); }
+    </style>
   </head>
   <body>
     <div id="root"></div>

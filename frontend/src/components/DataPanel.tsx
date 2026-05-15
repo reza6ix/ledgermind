@@ -32,8 +32,8 @@ interface Document {
 
 function docIcon(ext: string) {
   if (ext === 'pdf') return <File size={13} className="text-orange-500" />;
-  if (ext === 'md') return <FileText size={13} className="text-green-600" />;
-  return <FileText size={13} className="text-gray-400" />;
+  if (ext === 'md') return <FileText size={13} className="text-emerald-600" />;
+  return <FileText size={13} className="text-stone-400" />;
 }
 
 function relDate(iso: string) {
@@ -58,7 +58,6 @@ export function DataPanel({ household, onClose, onUpdated }: Props) {
   const [deleting, setDeleting] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Load detail + documents
   const load = async () => {
     const [detailRes, docsRes] = await Promise.all([
       fetch(`${API_BASE}/households/${household.id}`).then(r => r.json()),
@@ -99,7 +98,6 @@ export function DataPanel({ household, onClose, onUpdated }: Props) {
       const data = await res.json();
       setDetail(data.record);
       setSaved(true);
-      // Notify parent so sidebar refreshes
       onUpdated({
         ...household,
         name: data.record.name,
@@ -154,65 +152,78 @@ export function DataPanel({ household, onClose, onUpdated }: Props) {
   const pctBonds = Math.round((portfolio.bonds ?? 0) * 100);
   const pctCash = Math.round((portfolio.cash ?? 0) * 100);
 
+  const inputClass = "w-full border border-stone-200 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none bg-[#FAFAF8] text-stone-900 placeholder:text-stone-400 transition-shadow";
+
   return (
     <>
       <div className="fixed inset-0 bg-black/20 z-40" onClick={onClose} />
-      <div className="fixed right-0 top-0 h-full w-[440px] bg-white border-l border-gray-200 z-50 flex flex-col shadow-xl">
+      <div className="fixed right-0 top-0 h-full w-[440px] bg-white border-l z-50 flex flex-col shadow-xl" style={{ borderColor: 'rgba(0,0,0,0.07)' }}>
+
         {/* Header */}
-        <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
+        <div className="px-4 py-3 border-b flex items-center justify-between flex-shrink-0" style={{ borderColor: 'rgba(0,0,0,0.07)', background: '#F5F3EF' }}>
           <div>
-            <div className="text-sm font-semibold text-gray-800">{household.name}</div>
-            <div className="text-xs text-gray-400 font-mono">{household.id} · Manage Data</div>
+            <div className="text-sm font-semibold text-stone-900" style={{ fontFamily: "'Linux Libertine', Georgia, serif" }}>{household.name}</div>
+            <div className="text-xs text-stone-400 font-mono">{household.id} · Manage Data</div>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-700"><X size={16} /></button>
+          <button onClick={onClose} className="text-stone-400 hover:text-stone-700 transition-colors">
+            <X size={16} />
+          </button>
         </div>
 
         <div className="flex-1 overflow-y-auto">
           {/* ── Structured Fields ─────────────────────────────── */}
           <div className="px-4 pt-4 pb-3">
-            <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Client Record</div>
+            <div className="text-[10px] font-medium text-stone-400 uppercase tracking-[0.2em] mb-3">Client Record</div>
 
             <div className="space-y-3">
               {/* Name */}
               <div>
-                <label className="text-xs text-gray-500 block mb-1">Name</label>
+                <label className="text-xs text-stone-500 block mb-1">Name</label>
                 <input
                   type="text"
                   value={(form.name as string) || ''}
                   onChange={e => handleChange('name', e.target.value)}
-                  className="w-full border border-gray-200 rounded px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className={inputClass}
+                  onFocus={e => { e.target.style.boxShadow = '0 0 0 3px rgba(254,94,10,0.12)'; e.target.style.borderColor = 'rgba(254,94,10,0.35)'; }}
+                  onBlur={e => { e.target.style.boxShadow = ''; e.target.style.borderColor = ''; }}
                 />
               </div>
 
               {/* AUM */}
               <div>
-                <label className="text-xs text-gray-500 block mb-1">AUM ($)</label>
+                <label className="text-xs text-stone-500 block mb-1">AUM ($)</label>
                 <input
                   type="number"
                   value={(form.aum as number) || ''}
                   onChange={e => handleChange('aum', parseFloat(e.target.value) || 0)}
-                  className="w-full border border-gray-200 rounded px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
+                  className={`${inputClass} font-mono`}
+                  onFocus={e => { e.target.style.boxShadow = '0 0 0 3px rgba(254,94,10,0.12)'; e.target.style.borderColor = 'rgba(254,94,10,0.35)'; }}
+                  onBlur={e => { e.target.style.boxShadow = ''; e.target.style.borderColor = ''; }}
                 />
               </div>
 
               {/* Last meeting date */}
               <div>
-                <label className="text-xs text-gray-500 block mb-1">Last Meeting Date</label>
+                <label className="text-xs text-stone-500 block mb-1">Last Meeting Date</label>
                 <input
                   type="date"
                   value={(form.last_meeting_date as string) || ''}
                   onChange={e => handleChange('last_meeting_date', e.target.value)}
-                  className="w-full border border-gray-200 rounded px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className={inputClass}
+                  onFocus={e => { e.target.style.boxShadow = '0 0 0 3px rgba(254,94,10,0.12)'; e.target.style.borderColor = 'rgba(254,94,10,0.35)'; }}
+                  onBlur={e => { e.target.style.boxShadow = ''; e.target.style.borderColor = ''; }}
                 />
               </div>
 
               {/* Risk tolerance */}
               <div>
-                <label className="text-xs text-gray-500 block mb-1">Risk Tolerance</label>
+                <label className="text-xs text-stone-500 block mb-1">Risk Tolerance</label>
                 <select
                   value={(form.risk_tolerance as string) || 'Moderate'}
                   onChange={e => handleChange('risk_tolerance', e.target.value)}
-                  className="w-full border border-gray-200 rounded px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 bg-white"
+                  className={`${inputClass} bg-[#FAFAF8]`}
+                  onFocus={e => { e.target.style.boxShadow = '0 0 0 3px rgba(254,94,10,0.12)'; e.target.style.borderColor = 'rgba(254,94,10,0.35)'; }}
+                  onBlur={e => { e.target.style.boxShadow = ''; e.target.style.borderColor = ''; }}
                 >
                   <option>Conservative</option>
                   <option>Moderate</option>
@@ -222,21 +233,23 @@ export function DataPanel({ household, onClose, onUpdated }: Props) {
 
               {/* Portfolio allocation */}
               <div>
-                <label className="text-xs text-gray-500 block mb-2">Portfolio Allocation</label>
+                <label className="text-xs text-stone-500 block mb-2">Portfolio Allocation</label>
                 <div className="grid grid-cols-3 gap-2">
                   {[['Stocks', 'stocks', pctStocks], ['Bonds', 'bonds', pctBonds], ['Cash', 'cash', pctCash]].map(
                     ([label, key, val]) => (
                       <div key={key as string}>
-                        <div className="text-xs text-gray-400 mb-1">{label}</div>
+                        <div className="text-xs text-stone-400 mb-1">{label}</div>
                         <div className="flex items-center gap-1">
                           <input
                             type="number"
                             min={0} max={100}
                             value={val as number}
                             onChange={e => handlePortfolioChange(key as string, e.target.value)}
-                            className="w-full border border-gray-200 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-blue-500"
+                            className="w-full border border-stone-200 rounded-lg px-2 py-1 text-xs font-mono focus:outline-none bg-[#FAFAF8] text-stone-900 transition-shadow"
+                            onFocus={e => { e.target.style.boxShadow = '0 0 0 3px rgba(254,94,10,0.12)'; e.target.style.borderColor = 'rgba(254,94,10,0.35)'; }}
+                            onBlur={e => { e.target.style.boxShadow = ''; e.target.style.borderColor = ''; }}
                           />
-                          <span className="text-xs text-gray-400">%</span>
+                          <span className="text-xs text-stone-400">%</span>
                         </div>
                       </div>
                     )
@@ -251,13 +264,15 @@ export function DataPanel({ household, onClose, onUpdated }: Props) {
 
               {/* Withdrawal rate */}
               <div>
-                <label className="text-xs text-gray-500 block mb-1">Target Withdrawal Rate (%)</label>
+                <label className="text-xs text-stone-500 block mb-1">Target Withdrawal Rate (%)</label>
                 <input
                   type="number"
                   step="0.1"
                   value={Math.round(((form.target_withdrawal_rate as number) || 0) * 1000) / 10}
                   onChange={e => handleChange('target_withdrawal_rate', parseFloat(e.target.value) / 100 || 0)}
-                  className="w-full border border-gray-200 rounded px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono"
+                  className={`${inputClass} font-mono`}
+                  onFocus={e => { e.target.style.boxShadow = '0 0 0 3px rgba(254,94,10,0.12)'; e.target.style.borderColor = 'rgba(254,94,10,0.35)'; }}
+                  onBlur={e => { e.target.style.boxShadow = ''; e.target.style.borderColor = ''; }}
                 />
               </div>
             </div>
@@ -266,10 +281,10 @@ export function DataPanel({ household, onClose, onUpdated }: Props) {
             <button
               onClick={save}
               disabled={saving}
-              className={`mt-4 w-full flex items-center justify-center gap-2 px-4 py-2 rounded text-sm font-medium transition-colors ${
+              className={`mt-4 w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
                 saved
-                  ? 'bg-green-50 text-green-700 border border-green-200'
-                  : 'bg-[#2563EB] text-white hover:bg-blue-700 disabled:opacity-50'
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'btn-orange disabled:opacity-50'
               }`}
             >
               {saved ? (
@@ -280,21 +295,21 @@ export function DataPanel({ household, onClose, onUpdated }: Props) {
                 <><Save size={14} /> Save Changes</>
               )}
             </button>
-            <p className="text-xs text-gray-400 mt-1.5 text-center">
+            <p className="text-xs text-stone-400 mt-1.5 text-center">
               Structured fields take effect immediately. Agent reads JSON live.
             </p>
           </div>
 
-          <div className="border-t border-gray-100" />
+          <div className="border-t" style={{ borderColor: 'rgba(0,0,0,0.06)' }} />
 
-          {/* ── Documents ─────────────────────────────────────── */}
+          {/* ── Documents ─────────────────────────────────────────── */}
           <div className="px-4 pt-4 pb-6">
             <div className="flex items-center justify-between mb-3">
-              <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Documents ({docs.length})</div>
+              <div className="text-[10px] font-medium text-stone-400 uppercase tracking-[0.2em]">Documents ({docs.length})</div>
               <button
                 onClick={() => fileRef.current?.click()}
                 disabled={uploading}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 disabled:opacity-50 transition-colors"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-stone-100 text-stone-600 hover:bg-stone-200 disabled:opacity-50 transition-colors"
               >
                 {uploading ? <RefreshCw size={11} className="animate-spin" /> : <Upload size={11} />}
                 {uploading ? 'Uploading…' : 'Upload file'}
@@ -303,7 +318,7 @@ export function DataPanel({ household, onClose, onUpdated }: Props) {
             </div>
 
             {uploadError && (
-              <div className="text-xs text-red-600 bg-red-50 rounded px-2.5 py-1.5 mb-2 flex items-center gap-1">
+              <div className="text-xs text-red-600 bg-red-50 rounded-lg px-2.5 py-1.5 mb-2 flex items-center gap-1 border border-red-100">
                 <AlertCircle size={11} /> {uploadError}
               </div>
             )}
@@ -312,18 +327,18 @@ export function DataPanel({ household, onClose, onUpdated }: Props) {
               {docs.map(doc => (
                 <div
                   key={doc.filename}
-                  className="flex items-center gap-2.5 px-2.5 py-2 rounded hover:bg-gray-50 group"
+                  className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-stone-50 group transition-colors"
                 >
                   {docIcon(doc.extension)}
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-mono text-gray-700 truncate">{doc.filename}</div>
-                    <div className="text-xs text-gray-400">{doc.size_kb} KB · {relDate(doc.modified)}</div>
+                    <div className="text-xs font-mono text-stone-700 truncate">{doc.filename}</div>
+                    <div className="text-xs text-stone-400">{doc.size_kb} KB · {relDate(doc.modified)}</div>
                   </div>
                   {doc.filename !== 'contact_record.json' && (
                     <button
                       onClick={() => deleteDoc(doc.filename)}
                       disabled={deleting === doc.filename}
-                      className="opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 transition-all"
+                      className="opacity-0 group-hover:opacity-100 text-stone-300 hover:text-red-500 transition-all"
                       title="Delete document"
                     >
                       {deleting === doc.filename
@@ -336,7 +351,7 @@ export function DataPanel({ household, onClose, onUpdated }: Props) {
               ))}
             </div>
 
-            <p className="text-xs text-gray-400 mt-3 leading-relaxed">
+            <p className="text-xs text-stone-400 mt-3 leading-relaxed">
               Upload a PDF statement, meeting note (.md), or any document.
               Files are indexed immediately and become searchable by the agent.
             </p>

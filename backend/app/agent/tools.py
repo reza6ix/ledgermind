@@ -188,11 +188,82 @@ def get_client_record(client_id: str) -> str:
     return f"Client record for {client_id} not found."
 
 
+def update_client_record(client_id: str, updates: dict) -> str:
+    """
+    Update one or more fields in a household's contact_record.json.
+    Use this when the advisor mentions a change — new meeting date, updated AUM,
+    changed risk tolerance, new portfolio allocation, etc.
+    Returns the updated record.
+    """
+    data_dir = os.getenv("DATA_DIR", "data/clients")
+    path = os.path.join(data_dir, client_id, "contact_record.json")
+    if not os.path.exists(path):
+        return f"Client {client_id} not found."
+    with open(path) as f:
+        record = json.load(f)
+    record.update(updates)
+    with open(path, "w") as f:
+        json.dump(record, f, indent=2)
+    updated_fields = list(updates.keys())
+    return f"Updated {client_id}: {', '.join(updated_fields)}. New values: {json.dumps({k: record[k] for k in updated_fields}, indent=2)}"
+
+
+def save_meeting_note(client_id: str, content: str, title: str = "") -> str:
+    """
+    Save a new meeting note as a Markdown file for a household.
+    Use this after discussing a client to record what was covered — action items,
+    decisions, topics discussed. The note is automatically indexed and becomes
+    searchable immediately.
+    """
+    from datetime import datetime
+    from app.storage.chroma_client import VectorStore
+    from app.retrieval.hybrid import HybridRetriever
+    from app.ingest.pipeline import process_client_docs
+
+    data_dir = os.getenv("DATA_DIR", "data/clients")
+    client_dir = os.path.join(data_dir, client_id)
+    if not os.path.isdir(client_dir):
+        return f"Client {client_id} not found."
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    safe_title = title.replace(" ", "_").lower() if title else "note"
+    filename = f"meeting_note_{safe_title}_{today}.md"
+    filepath = os.path.join(client_dir, filename)
+
+    # Write the note
+    full_content = f"# Meeting Note: {title or 'Ad-hoc'}\nDate: {today}\nHousehold: {client_id}\n\n{content}\n"
+    with open(filepath, "w") as f:
+        f.write(full_content)
+
+    # Also update last_meeting_date in the contact record
+    record_path = os.path.join(client_dir, "contact_record.json")
+    if os.path.exists(record_path):
+        with open(record_path) as f:
+            record = json.load(f)
+        record["last_meeting_date"] = today
+        with open(record_path, "w") as f:
+            json.dump(record, f, indent=2)
+
+    # Reindex so the new note is immediately searchable
+    global _vs, _retriever
+    collection = _vs.collection
+    existing = collection.get(where={"client_id": client_id})
+    if existing["ids"]:
+        collection.delete(ids=existing["ids"])
+    new_chunks = process_client_docs(client_id, client_dir)
+    if new_chunks:
+        _vs.add_chunks(new_chunks)
+
+    return f"Saved meeting note '{filename}' for {client_id}. Updated last_meeting_date to {today}. Document is now indexed and searchable."
+
+
 TOOLS = {
     "search_documents": search_documents,
     "run_python": run_python,
     "list_clients": list_clients,
     "get_client_record": get_client_record,
+    "update_client_record": update_client_record,
+    "save_meeting_note": save_meeting_note,
 }
 
 
@@ -244,5 +315,29 @@ def get_tool_schemas():
             "Get the full JSON contact record for a specific household.",
             {"client_id": {"type": "string", "description": "Household ID, e.g. 'H001'."}},
             required=["client_id"]
+        ),
+        _tool(
+            "update_client_record",
+            "Update fields in a household's contact record. Use when the advisor mentions a change: "
+            "'record that I just met with them', 'their AUM changed to X', 'update risk tolerance to aggressive'. "
+            "Fields: aum (float), last_meeting_date (YYYY-MM-DD), risk_tolerance, "
+            "portfolio (dict with stocks/bonds/cash as 0-1 fractions), target_withdrawal_rate.",
+            {
+                "client_id": {"type": "string", "description": "Household ID, e.g. 'H001'."},
+                "updates": {"type": "object", "description": "Dict of fields to update, e.g. {\"last_meeting_date\": \"2026-05-15\", \"aum\": 1300000}"}
+            },
+            required=["client_id", "updates"]
+        ),
+        _tool(
+            "save_meeting_note",
+            "Save a new meeting note for a household as a searchable Markdown file. "
+            "Use after discussing action items, decisions, or topics with the advisor. "
+            "Automatically updates last_meeting_date and re-indexes the document.",
+            {
+                "client_id": {"type": "string", "description": "Household ID, e.g. 'H001'."},
+                "content": {"type": "string", "description": "Full meeting note content in Markdown."},
+                "title": {"type": "string", "description": "Short title, e.g. 'Q2 Review' or 'Retirement Planning Call'."}
+            },
+            required=["client_id", "content"]
         ),
     ]

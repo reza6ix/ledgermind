@@ -3,8 +3,9 @@ import re
 import time
 import json
 import asyncio
+from datetime import datetime
 from typing import List, Optional, AsyncIterator
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -236,6 +237,109 @@ _NODE_STATUS = {
     "execute_tools": ("executing_tool", "Running analysis…"),
     "verify_citations": ("verifying", "Verifying citations…"),
 }
+
+
+@app.get("/api/households/{household_id}/documents")
+async def list_household_documents(household_id: str):
+    """List all documents in a household folder with metadata."""
+    client_dir = os.path.join(DATA_DIR, household_id)
+    if not os.path.isdir(client_dir):
+        raise HTTPException(status_code=404, detail=f"Household {household_id} not found")
+
+    docs = []
+    for filename in sorted(os.listdir(client_dir)):
+        filepath = os.path.join(client_dir, filename)
+        if not os.path.isfile(filepath):
+            continue
+        stat = os.stat(filepath)
+        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+        doc_type = (
+            "statement" if "statement" in filename else
+            "tax_return" if "tax" in filename else
+            "meeting_note" if "meeting" in filename else
+            "insurance" if "insurance" in filename else
+            "record" if filename == "contact_record.json" else
+            "document"
+        )
+        docs.append({
+            "filename": filename,
+            "type": doc_type,
+            "extension": ext,
+            "size_kb": round(stat.st_size / 1024, 1),
+            "modified": datetime.fromtimestamp(stat.st_mtime).isoformat(),
+        })
+    return docs
+
+
+@app.post("/api/households/{household_id}/documents")
+async def upload_document(household_id: str, file: UploadFile = File(...)):
+    """
+    Upload a new document (PDF or Markdown) to a household folder.
+    Automatically triggers reindex so the document is immediately searchable.
+    """
+    client_dir = os.path.join(DATA_DIR, household_id)
+    if not os.path.isdir(client_dir):
+        raise HTTPException(status_code=404, detail=f"Household {household_id} not found")
+
+    # Validate extension
+    filename = file.filename or "upload.pdf"
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext not in {"pdf", "md", "txt"}:
+        raise HTTPException(status_code=400, detail="Only .pdf, .md, and .txt files are supported")
+
+    # Save file
+    save_path = os.path.join(client_dir, filename)
+    content = await file.read()
+    with open(save_path, "wb") as f:
+        f.write(content)
+
+    # Auto-reindex so the new doc is searchable immediately
+    from app.storage.chroma_client import VectorStore
+    from app.ingest.pipeline import process_client_docs
+    from app.agent.tools import _vs
+
+    collection = _vs.collection
+    existing = collection.get(where={"client_id": household_id})
+    if existing["ids"]:
+        collection.delete(ids=existing["ids"])
+    new_chunks = process_client_docs(household_id, client_dir)
+    if new_chunks:
+        _vs.add_chunks(new_chunks)
+
+    return {
+        "status": "ok",
+        "filename": filename,
+        "size_kb": round(len(content) / 1024, 1),
+        "chunks_added": len(new_chunks),
+    }
+
+
+@app.delete("/api/households/{household_id}/documents/{filename}")
+async def delete_document(household_id: str, filename: str):
+    """Delete a document and reindex the household."""
+    # Protect the contact record — it's structural
+    if filename == "contact_record.json":
+        raise HTTPException(status_code=400, detail="Cannot delete contact_record.json")
+
+    filepath = os.path.join(DATA_DIR, household_id, filename)
+    if not os.path.exists(filepath):
+        raise HTTPException(status_code=404, detail=f"{filename} not found")
+
+    os.remove(filepath)
+
+    # Reindex
+    from app.agent.tools import _vs
+    from app.ingest.pipeline import process_client_docs
+    client_dir = os.path.join(DATA_DIR, household_id)
+    collection = _vs.collection
+    existing = collection.get(where={"client_id": household_id})
+    if existing["ids"]:
+        collection.delete(ids=existing["ids"])
+    new_chunks = process_client_docs(household_id, client_dir)
+    if new_chunks:
+        _vs.add_chunks(new_chunks)
+
+    return {"status": "ok", "deleted": filename, "chunks_added": len(new_chunks)}
 
 
 @app.post("/api/chat")

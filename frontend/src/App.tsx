@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import SyntaxHighlighter from 'react-syntax-highlighter';
 import { vs } from 'react-syntax-highlighter/dist/esm/styles/hljs';
-import { User, Bot, FileText, Code, ChevronDown, ChevronRight, Users, Activity, X, RefreshCw, CheckCircle, Layers } from 'lucide-react';
+import { User, Bot, FileText, Code, ChevronDown, ChevronRight, Users, Activity, X, RefreshCw, CheckCircle, Layers, Database } from 'lucide-react';
 import { AuditDrawer } from './components/AuditDrawer';
+import { DataPanel } from './components/DataPanel';
+import { SuggestedQuestions } from './components/SuggestedQuestions';
 
 // Use relative /api path — proxied by Vite to http://localhost:8000
 const API_BASE = '/api';
@@ -250,6 +252,7 @@ export default function App() {
   const [reindexing, setReindexing] = useState(false);
   const [reindexDone, setReindexDone] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false);
+  const [dataPanelOpen, setDataPanelOpen] = useState(false);
   const [streamStatus, setStreamStatus] = useState<{ phase: string; detail: string } | null>(null);
   const [modalCitation, setModalCitation] = useState<Citation | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -261,12 +264,19 @@ export default function App() {
       .catch(console.error);
   }, []);
 
-  // Clear chat and reindex state whenever the active household changes
+  // Clear chat, data panel, and reindex state whenever household changes
   useEffect(() => {
     setMessages([]);
     setInput('');
     setReindexDone(false);
+    setDataPanelOpen(false);
   }, [activeHousehold]);
+
+  // Called by DataPanel when a household record is saved
+  const handleHouseholdUpdated = (updated: Household) => {
+    setHouseholds(prev => prev.map(h => h.id === updated.id ? updated : h).sort((a, b) => b.aum - a.aum));
+    setActiveHousehold(updated);
+  };
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -476,6 +486,15 @@ export default function App() {
           >
             <Layers size={12} /> Audit Log
           </button>
+          {/* Manage Data button — only for a specific household */}
+          {activeHousehold && (
+            <button
+              onClick={() => setDataPanelOpen(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium border border-gray-200 text-gray-500 hover:border-gray-300 hover:text-gray-700 transition-colors"
+            >
+              <Database size={12} /> Manage Data
+            </button>
+          )}
           {/* Reindex button — only shown when a specific household is selected */}
           {activeHousehold && (
             <button
@@ -499,19 +518,32 @@ export default function App() {
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+        <div className="flex-1 overflow-y-auto py-6 space-y-6">
           {messages.length === 0 && (
-            <div className="h-full flex flex-col items-center justify-center text-gray-400 select-none">
-              <Bot size={40} className="mb-3 opacity-20" />
-              <p className="text-sm">Ask a question about your client book.</p>
-              <p className="text-xs mt-1 text-gray-300">Every answer is cited. Every number comes from executed code.</p>
+            <div className="flex flex-col h-full">
+              {/* Empty state hero */}
+              <div className="flex-1 flex flex-col items-center justify-center text-gray-400 select-none px-6 pb-4">
+                <Bot size={40} className="mb-3 opacity-20" />
+                <p className="text-sm">
+                  {activeHousehold ? `Ask about ${activeHousehold.name}` : 'Ask about your full client book'}
+                </p>
+                <p className="text-xs mt-1 text-gray-300">Every answer is cited. Every number comes from executed code.</p>
+              </div>
+              {/* Suggested questions */}
+              <SuggestedQuestions
+                household={activeHousehold}
+                onSelect={q => { setInput(q); }}
+                disabled={loading}
+              />
             </div>
           )}
-          {messages.map((m, i) => (
-            <MessageBubble key={i} msg={m} onCitationClick={setModalCitation} />
+          {messages.length > 0 && messages.map((m, i) => (
+            <div key={i} className="px-6">
+              <MessageBubble msg={m} onCitationClick={setModalCitation} />
+            </div>
           ))}
           {loading && (
-            <div className="flex gap-3 justify-start">
+            <div className="flex gap-3 justify-start px-6">
               <div className="w-7 h-7 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0 mt-1">
                 <Bot size={14} className="text-white" />
               </div>
@@ -570,6 +602,15 @@ export default function App() {
 
       {/* ── Audit Drawer ───────────────────────────────────────────── */}
       {auditOpen && <AuditDrawer onClose={() => setAuditOpen(false)} />}
+
+      {/* ── Data Panel ─────────────────────────────────────────────── */}
+      {dataPanelOpen && activeHousehold && (
+        <DataPanel
+          household={activeHousehold}
+          onClose={() => setDataPanelOpen(false)}
+          onUpdated={handleHouseholdUpdated}
+        />
+      )}
 
       {/* ── Citation Modal ──────────────────────────────────────────── */}
       {modalCitation && (

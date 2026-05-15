@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
+import ReactMarkdown from 'react-markdown';
 import SyntaxHighlighter from 'react-syntax-highlighter';
 import { vs } from 'react-syntax-highlighter/dist/esm/styles/hljs';
-import { User, Bot, FileText, Code, ChevronDown, ChevronRight, Users, Activity, X, RefreshCw, CheckCircle, Layers, Database } from 'lucide-react';
+import {
+  User, Bot, FileText, ChevronDown, ChevronRight, Users, Activity,
+  X, RefreshCw, CheckCircle, Layers, Database, Copy, Check, Search,
+  TrendingUp,
+} from 'lucide-react';
 import { AuditDrawer } from './components/AuditDrawer';
 import { DataPanel } from './components/DataPanel';
 import { SuggestedQuestions } from './components/SuggestedQuestions';
@@ -73,6 +78,23 @@ function daysSince(s: string) {
   return Math.floor((Date.now() - d.getTime()) / 86400000);
 }
 
+// ─── Markdown Components ──────────────────────────────────────────────────────
+
+const mdLight = {
+  p: ({ children }: { children?: React.ReactNode }) => <p className="mb-2 last:mb-0 leading-relaxed">{children}</p>,
+  strong: ({ children }: { children?: React.ReactNode }) => <strong className="font-semibold text-stone-900">{children}</strong>,
+  em: ({ children }: { children?: React.ReactNode }) => <em className="italic">{children}</em>,
+  ul: ({ children }: { children?: React.ReactNode }) => <ul className="list-disc pl-4 space-y-0.5 mb-2">{children}</ul>,
+  ol: ({ children }: { children?: React.ReactNode }) => <ol className="list-decimal pl-4 space-y-0.5 mb-2">{children}</ol>,
+  li: ({ children }: { children?: React.ReactNode }) => <li className="text-stone-800">{children}</li>,
+  h1: ({ children }: { children?: React.ReactNode }) => <h1 className="text-base font-semibold text-stone-900 mb-1 mt-2">{children}</h1>,
+  h2: ({ children }: { children?: React.ReactNode }) => <h2 className="text-sm font-semibold text-stone-900 mb-1 mt-2">{children}</h2>,
+  h3: ({ children }: { children?: React.ReactNode }) => <h3 className="text-sm font-medium text-stone-800 mb-1 mt-1">{children}</h3>,
+  code: ({ children }: { children?: React.ReactNode }) => <code className="font-mono text-xs bg-stone-100 px-1 py-0.5 rounded text-stone-700">{children}</code>,
+  blockquote: ({ children }: { children?: React.ReactNode }) => <blockquote className="border-l-2 border-stone-300 pl-3 text-stone-600 italic my-1">{children}</blockquote>,
+  hr: () => <hr className="border-stone-200 my-2" />,
+};
+
 // ─── Citation Chip ────────────────────────────────────────────────────────────
 
 function CitationChip({ citation, onClick }: { citation: Citation; onClick: () => void }) {
@@ -98,17 +120,10 @@ function CitationChip({ citation, onClick }: { citation: Citation; onClick: () =
 function CitationModal({ citation, onClose }: { citation: Citation; onClose: () => void }) {
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div
-        className="bg-white rounded-xl border border-stone-200 max-w-xl w-full p-5 shadow-xl"
-        onClick={e => e.stopPropagation()}
-      >
+      <div className="bg-white rounded-xl border border-stone-200 max-w-xl w-full p-5 shadow-xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
-          <span className="font-mono text-sm font-bold text-stone-700">
-            [{citation.household_id}:{citation.source}]
-          </span>
-          <button onClick={onClose} className="text-stone-400 hover:text-stone-700">
-            <X size={16} />
-          </button>
+          <span className="font-mono text-sm font-bold text-stone-700">[{citation.household_id}:{citation.source}]</span>
+          <button onClick={onClose} className="text-stone-400 hover:text-stone-700"><X size={16} /></button>
         </div>
         <div className="text-sm text-stone-600 bg-[#FAFAF8] rounded-lg p-3 font-mono whitespace-pre-wrap border border-stone-100">
           {citation.snippet || '(Chunk content not available in this preview)'}
@@ -118,50 +133,17 @@ function CitationModal({ citation, onClose }: { citation: Citation; onClose: () 
   );
 }
 
-// ─── Code Panel ───────────────────────────────────────────────────────────────
+// ─── Chart Lightbox ───────────────────────────────────────────────────────────
 
-function CodePanel({ executions }: { executions: CodeExecution[] }) {
-  const [open, setOpen] = useState(true);
-  if (!executions.length) return null;
+function ChartLightbox({ src, onClose }: { src: string; onClose: () => void }) {
   return (
-    <div className="mt-3 border border-stone-200/80 rounded-lg text-xs overflow-hidden">
-      <button
-        className="w-full flex items-center gap-2 px-3 py-2 text-stone-500 hover:bg-stone-50 font-medium"
-        onClick={() => setOpen(!open)}
-      >
-        {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        <Code size={12} />
-        Python Execution ({executions.length})
-      </button>
-      {open && executions.map((ex, i) => (
-        <div key={i} className="border-t border-stone-100">
-          <div className="px-3 py-1 text-stone-400 bg-[#FAFAF8] text-xs font-mono">Code</div>
-          <SyntaxHighlighter
-            language="python"
-            style={vs}
-            customStyle={{ margin: 0, fontSize: '11px', background: '#fafaf8', padding: '8px 12px' }}
-          >
-            {ex.code || '# (code not captured)'}
-          </SyntaxHighlighter>
-          {ex.stdout && (
-            <>
-              <div className="px-3 py-1 text-stone-400 bg-[#FAFAF8] text-xs font-mono">Output</div>
-              <pre className="px-3 py-2 text-xs font-mono text-stone-700 bg-white whitespace-pre-wrap">{ex.stdout}</pre>
-            </>
-          )}
-          {ex.charts && ex.charts.length > 0 && ex.charts.map((chart, ci) => (
-            <div key={ci} className="border-t border-stone-100 px-3 py-2">
-              <img
-                src={`data:image/png;base64,${chart}`}
-                alt="Generated chart"
-                className="w-full rounded-lg"
-                style={{ maxWidth: '100%' }}
-              />
-              <div className="text-xs text-stone-400 mt-1 font-mono">Generated chart</div>
-            </div>
-          ))}
-        </div>
-      ))}
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] p-8 cursor-zoom-out" onClick={onClose}>
+      <img
+        src={`data:image/png;base64,${src}`}
+        alt="Chart"
+        className="max-w-full max-h-full rounded-xl shadow-2xl"
+        onClick={e => e.stopPropagation()}
+      />
     </div>
   );
 }
@@ -169,17 +151,17 @@ function CodePanel({ executions }: { executions: CodeExecution[] }) {
 // ─── Sources Panel ────────────────────────────────────────────────────────────
 
 function SourcesPanel({ citations, onCitationClick }: { citations: Citation[]; onCitationClick: (c: Citation) => void }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   if (!citations.length) return null;
   return (
-    <div className="mt-3 border border-stone-200/80 rounded-lg text-xs overflow-hidden">
+    <div className="mt-2 border border-stone-200/80 rounded-lg text-xs overflow-hidden">
       <button
-        className="w-full flex items-center gap-2 px-3 py-2 text-stone-500 hover:bg-stone-50 font-medium"
+        className="w-full flex items-center gap-2 px-3 py-1.5 text-stone-400 hover:bg-stone-50 font-medium"
         onClick={() => setOpen(!open)}
       >
-        {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        <FileText size={12} />
-        Sources ({citations.length})
+        {open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+        <FileText size={11} />
+        {citations.length} source{citations.length > 1 ? 's' : ''}
       </button>
       {open && (
         <div className="px-3 py-2 flex flex-wrap gap-1 border-t border-stone-100">
@@ -194,8 +176,27 @@ function SourcesPanel({ citations, onCitationClick }: { citations: Citation[]; o
 
 // ─── Message Bubble ───────────────────────────────────────────────────────────
 
-function MessageBubble({ msg, onCitationClick }: { msg: Message; onCitationClick: (c: Citation) => void }) {
+function MessageBubble({
+  msg,
+  onCitationClick,
+  onChartClick,
+}: {
+  msg: Message;
+  onCitationClick: (c: Citation) => void;
+  onChartClick: (src: string) => void;
+}) {
+  const [copied, setCopied] = useState(false);
   const isUser = msg.role === 'user';
+
+  const charts = msg.agentData?.code_executions?.flatMap(ex => ex.charts) ?? [];
+  const wasCalculated = (msg.agentData?.code_executions?.length ?? 0) > 0;
+
+  const copyAnswer = () => {
+    navigator.clipboard.writeText(msg.content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
   return (
     <div className={`flex gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}>
       {!isUser && (
@@ -206,6 +207,7 @@ function MessageBubble({ msg, onCitationClick }: { msg: Message; onCitationClick
           <Bot size={14} className="text-white" />
         </div>
       )}
+
       <div className={`max-w-2xl ${isUser ? 'max-w-md' : ''}`}>
         <div
           className={`px-4 py-3 rounded-xl text-sm leading-relaxed ${
@@ -216,26 +218,54 @@ function MessageBubble({ msg, onCitationClick }: { msg: Message; onCitationClick
               : 'bg-[#FAFAF8] border border-stone-200/80 text-stone-900'
           }`}
         >
-          <div className="whitespace-pre-wrap">{msg.content}</div>
+          {isUser ? (
+            <div className="whitespace-pre-wrap">{msg.content}</div>
+          ) : (
+            <>
+              <ReactMarkdown components={mdLight as never}>{msg.content}</ReactMarkdown>
+              {charts.map((chart, i) => (
+                <img
+                  key={i}
+                  src={`data:image/png;base64,${chart}`}
+                  alt="Analysis chart"
+                  className="w-full rounded-lg mt-3 cursor-zoom-in border border-stone-200/60"
+                  onClick={() => onChartClick(chart)}
+                  title="Click to expand"
+                />
+              ))}
+            </>
+          )}
         </div>
-        {msg.agentData && (
-          <div className="mt-1">
-            <SourcesPanel
-              citations={msg.agentData.citations}
-              onCitationClick={onCitationClick}
-            />
-            <CodePanel executions={msg.agentData.code_executions} />
+
+        {/* Action row */}
+        {!isUser && !msg.error && (
+          <div className="flex items-center gap-3 mt-1 px-1">
+            {wasCalculated && (
+              <span className="inline-flex items-center gap-1 text-[10px] text-stone-400">
+                <CheckCircle size={9} style={{ color: '#FE5E0A' }} /> Verified by code
+              </span>
+            )}
+            <button
+              onClick={copyAnswer}
+              className="inline-flex items-center gap-1 text-[10px] text-stone-400 hover:text-stone-600 transition-colors ml-auto"
+            >
+              {copied ? <><Check size={9} /> Copied</> : <><Copy size={9} /> Copy</>}
+            </button>
           </div>
         )}
-        <div className="text-xs text-stone-400 mt-1 px-1 font-mono">
-          {new Date(msg.timestamp).toLocaleTimeString()}
+
+        {msg.agentData && (
+          <SourcesPanel citations={msg.agentData.citations} onCitationClick={onCitationClick} />
+        )}
+
+        <div className="text-[10px] text-stone-400 mt-1 px-1 font-mono">
+          {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
           {msg.agentData && (
-            <span className="ml-2 text-stone-300">
-              {msg.agentData.inspector.latency_ms.toFixed(0)}ms
-            </span>
+            <span className="ml-2 text-stone-300">{msg.agentData.inspector.latency_ms.toFixed(0)}ms</span>
           )}
         </div>
       </div>
+
       {isUser && (
         <div className="w-7 h-7 rounded-full bg-stone-200 flex items-center justify-center flex-shrink-0 mt-1">
           <User size={14} className="text-stone-600" />
@@ -259,7 +289,10 @@ export default function App() {
   const [dataPanelOpen, setDataPanelOpen] = useState(false);
   const [streamStatus, setStreamStatus] = useState<{ phase: string; detail: string } | null>(null);
   const [modalCitation, setModalCitation] = useState<Citation | null>(null);
+  const [lightboxChart, setLightboxChart] = useState<string | null>(null);
+  const [householdSearch, setHouseholdSearch] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     fetch(`${API_BASE}/households`)
@@ -275,6 +308,11 @@ export default function App() {
     setDataPanelOpen(false);
   }, [activeHousehold]);
 
+  // Focus input when switching households
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [activeHousehold]);
+
   const handleHouseholdUpdated = (updated: Household) => {
     setHouseholds(prev => prev.map(h => h.id === updated.id ? updated : h).sort((a, b) => b.aum - a.aum));
     setActiveHousehold(updated);
@@ -288,11 +326,7 @@ export default function App() {
     const text = input.trim();
     if (!text || loading) return;
 
-    const userMsg: Message = {
-      role: 'user',
-      content: text,
-      timestamp: new Date().toISOString(),
-    };
+    const userMsg: Message = { role: 'user', content: text, timestamp: new Date().toISOString() };
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setLoading(true);
@@ -317,7 +351,6 @@ export default function App() {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-
         const events = buffer.split('\n\n');
         buffer = events.pop() ?? '';
 
@@ -331,7 +364,6 @@ export default function App() {
             if (line.startsWith('data: ')) dataLine = line.slice(6).trim();
           }
           if (!dataLine) continue;
-
           try {
             const payload = JSON.parse(dataLine);
             if (eventType === 'status') {
@@ -346,7 +378,7 @@ export default function App() {
               }]);
               setStreamStatus(null);
             }
-          } catch (_) { /* malformed event, skip */ }
+          } catch (_) { /* skip */ }
         }
       }
     } catch (err) {
@@ -375,9 +407,7 @@ export default function App() {
     setReindexing(true);
     setReindexDone(false);
     try {
-      const res = await fetch(`${API_BASE}/households/${activeHousehold.id}/reindex`, {
-        method: 'POST',
-      });
+      const res = await fetch(`${API_BASE}/households/${activeHousehold.id}/reindex`, { method: 'POST' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const refreshed = await fetch(`${API_BASE}/households`).then(r => r.json());
@@ -385,12 +415,11 @@ export default function App() {
       const updated = refreshed.find((h: Household) => h.id === activeHousehold.id);
       if (updated) setActiveHousehold(updated);
       setReindexDone(true);
-      const sysMsg: Message = {
+      setMessages([{
         role: 'assistant',
-        content: `Data refreshed for ${activeHousehold.name}. ${data.chunks_added} document chunks re-indexed. You can now ask questions about the latest data.`,
+        content: `Data refreshed for ${activeHousehold.name}. ${data.chunks_added} document chunks re-indexed.`,
         timestamp: new Date().toISOString(),
-      };
-      setMessages([sysMsg]);
+      }]);
     } catch (err) {
       console.error('Reindex failed:', err);
     } finally {
@@ -398,9 +427,10 @@ export default function App() {
     }
   };
 
-  const chatHeader = activeHousehold
-    ? `${activeHousehold.name} (${activeHousehold.id})`
-    : 'Book-wide Query';
+  const totalAUM = households.reduce((s, h) => s + h.aum, 0);
+  const filteredHouseholds = households.filter(h =>
+    h.name.toLowerCase().includes(householdSearch.toLowerCase())
+  );
 
   return (
     <div className="flex h-screen text-stone-900" style={{ background: '#F5F3EF', fontFamily: "'Inter', system-ui, sans-serif" }}>
@@ -418,29 +448,43 @@ export default function App() {
           </div>
         </div>
 
-        <div className="px-3 pt-3 pb-1">
-          <div className="flex items-center gap-1.5 text-[10px] font-medium text-stone-400 uppercase tracking-[0.2em] mb-2">
+        {/* Search */}
+        <div className="px-3 pt-3 pb-2">
+          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-stone-200/80">
+            <Search size={11} className="text-stone-400 flex-shrink-0" />
+            <input
+              type="text"
+              placeholder="Search households…"
+              value={householdSearch}
+              onChange={e => setHouseholdSearch(e.target.value)}
+              className="flex-1 text-xs bg-transparent outline-none text-stone-700 placeholder:text-stone-400 min-w-0"
+            />
+          </div>
+        </div>
+
+        {/* Label */}
+        <div className="px-3 pb-1">
+          <div className="flex items-center gap-1.5 text-[10px] font-medium text-stone-400 uppercase tracking-[0.2em]">
             <Users size={11} /> Households
           </div>
         </div>
 
         {/* Book-wide option */}
-        <button
-          onClick={() => setActiveHousehold(null)}
-          className={`mx-2 mb-1 px-3 py-2 rounded-lg text-left transition-colors ${
-            !activeHousehold
-              ? 'bg-stone-900 text-white'
-              : 'text-stone-600 hover:bg-stone-200/60'
-          }`}
-        >
-          <div className="text-xs font-medium">All Households</div>
-          <div className={`text-xs mt-0.5 ${!activeHousehold ? 'text-stone-400' : 'text-stone-400'}`}>
-            Book-wide queries
-          </div>
-        </button>
+        {!householdSearch && (
+          <button
+            onClick={() => setActiveHousehold(null)}
+            className={`mx-2 mb-1 px-3 py-2 rounded-lg text-left transition-colors ${
+              !activeHousehold ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-200/60'
+            }`}
+          >
+            <div className="text-xs font-medium">All Households</div>
+            <div className="text-xs mt-0.5 text-stone-400">Book-wide queries</div>
+          </button>
+        )}
 
+        {/* Household list */}
         <div className="flex-1 overflow-y-auto px-2 pb-2">
-          {households.map(h => {
+          {filteredHouseholds.map(h => {
             const stale = daysSince(h.last_meeting_date) > 180;
             const isActive = activeHousehold?.id === h.id;
             return (
@@ -454,19 +498,30 @@ export default function App() {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium truncate">{h.name}</span>
                   {stale && !isActive && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0 ml-1" title="No meeting > 6 months" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 flex-shrink-0 ml-1" title="No meeting in 6+ months" />
                   )}
                 </div>
-                <div className={`text-xs font-mono mt-0.5 ${isActive ? 'text-stone-400' : 'text-stone-400'}`}>
-                  {fmtAUM(h.aum)}
-                </div>
-                <div className={`text-xs mt-0.5 ${isActive ? 'text-stone-500' : 'text-stone-400'}`}>
-                  {fmtDate(h.last_meeting_date)}
-                </div>
+                <div className="text-xs font-mono mt-0.5 text-stone-400">{fmtAUM(h.aum)}</div>
+                <div className="text-xs mt-0.5 text-stone-400">{fmtDate(h.last_meeting_date)}</div>
               </button>
             );
           })}
+          {filteredHouseholds.length === 0 && householdSearch && (
+            <div className="text-xs text-stone-400 px-3 py-4 text-center">No match for "{householdSearch}"</div>
+          )}
         </div>
+
+        {/* Book stats footer */}
+        {households.length > 0 && (
+          <div className="border-t px-4 py-3 flex-shrink-0" style={{ borderColor: 'rgba(0,0,0,0.07)' }}>
+            <div className="flex items-center gap-1.5 mb-1">
+              <TrendingUp size={11} style={{ color: '#FE5E0A' }} />
+              <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-stone-400">Book Total</span>
+            </div>
+            <div className="text-sm font-semibold text-stone-800">{fmtAUM(totalAUM)}</div>
+            <div className="text-xs text-stone-400">{households.length} households</div>
+          </div>
+        )}
       </div>
 
       {/* ── Main Chat ───────────────────────────────────────────────── */}
@@ -475,10 +530,17 @@ export default function App() {
         {/* Header */}
         <div className="px-6 py-3 border-b flex items-center gap-3" style={{ borderColor: 'rgba(0,0,0,0.07)' }}>
           <Activity size={16} style={{ color: '#FE5E0A' }} />
-          <span className="text-sm font-semibold text-stone-800">{chatHeader}</span>
+          <div>
+            <span className="text-sm font-semibold text-stone-800">
+              {activeHousehold ? activeHousehold.name : 'Book-wide Query'}
+            </span>
+            {activeHousehold && (
+              <span className="ml-2 text-xs text-stone-400 font-mono">{activeHousehold.id}</span>
+            )}
+          </div>
           {activeHousehold && (
             <span className="text-xs text-stone-400 font-mono">
-              AUM: {fmtAUM(activeHousehold.aum)} · {activeHousehold.account_types.join(', ')}
+              {fmtAUM(activeHousehold.aum)} · {activeHousehold.account_types.join(', ')}
             </span>
           )}
           <div className="flex-1" />
@@ -519,6 +581,26 @@ export default function App() {
           )}
         </div>
 
+        {/* Client context strip */}
+        {activeHousehold && (
+          <div className="px-6 py-2 border-b flex items-center gap-5 text-xs" style={{ borderColor: 'rgba(0,0,0,0.05)', background: '#FAFAF8' }}>
+            <span className="text-stone-400">
+              Last meeting: <span className={`font-medium ${daysSince(activeHousehold.last_meeting_date) > 180 ? 'text-amber-600' : 'text-stone-700'}`}>
+                {fmtDate(activeHousehold.last_meeting_date)}
+                {daysSince(activeHousehold.last_meeting_date) > 180 && ' · overdue'}
+              </span>
+            </span>
+            <span className="text-stone-300">·</span>
+            <span className="text-stone-400">
+              AUM: <span className="font-medium text-stone-700">{fmtAUM(activeHousehold.aum)}</span>
+            </span>
+            <span className="text-stone-300">·</span>
+            <span className="text-stone-400">
+              Accounts: <span className="font-medium text-stone-700">{activeHousehold.account_types.join(', ')}</span>
+            </span>
+          </div>
+        )}
+
         {/* Messages */}
         <div className="flex-1 overflow-y-auto py-6 space-y-6 bg-white">
           {messages.length === 0 && (
@@ -537,16 +619,22 @@ export default function App() {
               </div>
               <SuggestedQuestions
                 household={activeHousehold}
-                onSelect={q => { setInput(q); }}
+                onSelect={q => { setInput(q); inputRef.current?.focus(); }}
                 disabled={loading}
               />
             </div>
           )}
+
           {messages.length > 0 && messages.map((m, i) => (
             <div key={i} className="px-6">
-              <MessageBubble msg={m} onCitationClick={setModalCitation} />
+              <MessageBubble
+                msg={m}
+                onCitationClick={setModalCitation}
+                onChartClick={setLightboxChart}
+              />
             </div>
           ))}
+
           {loading && (
             <div className="flex gap-3 justify-start px-6">
               <div
@@ -564,11 +652,7 @@ export default function App() {
                 ) : (
                   <div className="flex gap-1">
                     {[0, 1, 2].map(i => (
-                      <div
-                        key={i}
-                        className="w-1.5 h-1.5 bg-stone-300 rounded-full animate-bounce"
-                        style={{ animationDelay: `${i * 0.15}s` }}
-                      />
+                      <div key={i} className="w-1.5 h-1.5 bg-stone-300 rounded-full animate-bounce" style={{ animationDelay: `${i * 0.15}s` }} />
                     ))}
                   </div>
                 )}
@@ -582,16 +666,13 @@ export default function App() {
         <div className="px-6 py-4 border-t bg-white" style={{ borderColor: 'rgba(0,0,0,0.07)' }}>
           <div className="flex gap-2">
             <textarea
+              ref={inputRef}
               rows={1}
-              className="flex-1 border border-stone-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:border-transparent resize-none bg-[#FAFAF8] text-stone-900 placeholder:text-stone-400"
-              style={{ fontFamily: 'inherit', focusRingColor: '#FE5E0A' } as React.CSSProperties}
+              className="flex-1 border border-stone-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none resize-none bg-[#FAFAF8] text-stone-900 placeholder:text-stone-400 transition-shadow"
+              style={{ fontFamily: 'inherit' }}
               onFocus={e => { e.target.style.boxShadow = '0 0 0 3px rgba(254,94,10,0.15)'; e.target.style.borderColor = 'rgba(254,94,10,0.4)'; }}
               onBlur={e => { e.target.style.boxShadow = ''; e.target.style.borderColor = ''; }}
-              placeholder={
-                activeHousehold
-                  ? `Ask about ${activeHousehold.name}…`
-                  : 'Ask about your full client book…'
-              }
+              placeholder={activeHousehold ? `Ask about ${activeHousehold.name}…` : 'Ask about your full client book…'}
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -605,15 +686,14 @@ export default function App() {
             </button>
           </div>
           <div className="text-xs text-stone-400 mt-1.5">
-            Shift+Enter for newline · Citations are required for all factual claims
+            Press Enter to send · Shift+Enter for newline
           </div>
         </div>
       </div>
 
-      {/* ── Audit Drawer ───────────────────────────────────────────── */}
+      {/* ── Overlays ────────────────────────────────────────────────── */}
       {auditOpen && <AuditDrawer onClose={() => setAuditOpen(false)} />}
 
-      {/* ── Data Panel ─────────────────────────────────────────────── */}
       {dataPanelOpen && activeHousehold && (
         <DataPanel
           household={activeHousehold}
@@ -622,9 +702,12 @@ export default function App() {
         />
       )}
 
-      {/* ── Citation Modal ──────────────────────────────────────────── */}
       {modalCitation && (
         <CitationModal citation={modalCitation} onClose={() => setModalCitation(null)} />
+      )}
+
+      {lightboxChart && (
+        <ChartLightbox src={lightboxChart} onClose={() => setLightboxChart(null)} />
       )}
     </div>
   );

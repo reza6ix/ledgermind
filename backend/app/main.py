@@ -187,6 +187,20 @@ def _build_response(request: ChatRequest, result: dict, latency: float) -> ChatR
                     k = f"{cm.group(1).upper()}:{cm.group(2).strip()}"
                     snippet_lookup[k] = cm.group(3).strip()[:500]
 
+    data_dir = os.getenv("DATA_DIR", "data/clients")
+
+    def _read_file_snippet(hid: str, src: str) -> str:
+        """Read the first 600 chars of the cited file as a fallback snippet."""
+        path = os.path.join(data_dir, hid, src)
+        if not os.path.exists(path):
+            return ""
+        try:
+            with open(path, "r", errors="replace") as f:
+                content = f.read(600)
+            return content.strip()
+        except Exception:
+            return ""
+
     citations = []
     seen = set()
     for m in re.finditer(r'\[([Hh]\d{3}):([^\]]+)\]', answer):
@@ -195,7 +209,8 @@ def _build_response(request: ChatRequest, result: dict, latency: float) -> ChatR
         key = f"{hid}:{src}"
         if key not in seen:
             seen.add(key)
-            citations.append(CitationOut(household_id=hid, source=src, snippet=snippet_lookup.get(key, "")))
+            snippet = snippet_lookup.get(key) or _read_file_snippet(hid, src)
+            citations.append(CitationOut(household_id=hid, source=src, snippet=snippet))
 
     code_executions = []
     for tr in tool_results:

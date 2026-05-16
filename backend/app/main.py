@@ -176,6 +176,17 @@ def _build_response(request: ChatRequest, result: dict, latency: float) -> ChatR
     answer = result.get("final_answer", "")
     tool_results = result.get("tool_results", [])
 
+    # Build snippet lookup from search_documents results
+    snippet_lookup: dict = {}
+    for tr in tool_results:
+        if isinstance(tr, dict) and tr.get("tool") == "search_documents":
+            raw = tr.get("output", "")
+            for chunk in raw.split("\n---\n"):
+                cm = re.match(r'\[([Hh]\d{3}):([^\]]+)\][^\n]*\n([\s\S]+)', chunk)
+                if cm:
+                    k = f"{cm.group(1).upper()}:{cm.group(2).strip()}"
+                    snippet_lookup[k] = cm.group(3).strip()[:500]
+
     citations = []
     seen = set()
     for m in re.finditer(r'\[([Hh]\d{3}):([^\]]+)\]', answer):
@@ -184,7 +195,7 @@ def _build_response(request: ChatRequest, result: dict, latency: float) -> ChatR
         key = f"{hid}:{src}"
         if key not in seen:
             seen.add(key)
-            citations.append(CitationOut(household_id=hid, source=src, snippet=""))
+            citations.append(CitationOut(household_id=hid, source=src, snippet=snippet_lookup.get(key, "")))
 
     code_executions = []
     for tr in tool_results:

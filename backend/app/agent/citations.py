@@ -21,6 +21,14 @@ def verify_citations(text: str, tool_results: List[Dict] = None) -> Tuple[bool, 
 
     python_was_run = any(tr.get("tool") == "run_python" for tr in tool_results if isinstance(tr, dict))
 
+    # Write operations (save/update) don't need citations — they're confirmations, not claims
+    write_tools_used = any(
+        tr.get("tool") in ("update_client_record", "save_meeting_note")
+        for tr in tool_results if isinstance(tr, dict)
+    )
+    if write_tools_used:
+        return True, ""
+
     # If no citations and no run_python was used, fail
     if not citations_found and not python_was_run:
         return False, "No citations [HID:filename] found and run_python was not called."

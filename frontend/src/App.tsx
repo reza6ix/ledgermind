@@ -5,7 +5,7 @@ import { vs } from 'react-syntax-highlighter/dist/esm/styles/hljs';
 import {
   User, Bot, FileText, ChevronDown, ChevronRight, Users, Activity,
   X, RefreshCw, CheckCircle, Layers, Database, Copy, Check, Search,
-  TrendingUp,
+  TrendingUp, CalendarCheck,
 } from 'lucide-react';
 import { AuditDrawer } from './components/AuditDrawer';
 import { DataPanel } from './components/DataPanel';
@@ -91,6 +91,8 @@ const mdLight = {
   h2: ({ children }: { children?: React.ReactNode }) => <h2 className="text-sm font-semibold text-stone-900 mb-1 mt-2">{children}</h2>,
   h3: ({ children }: { children?: React.ReactNode }) => <h3 className="text-sm font-medium text-stone-800 mb-1 mt-1">{children}</h3>,
   code: ({ children }: { children?: React.ReactNode }) => <code className="font-mono text-xs bg-stone-100 px-1 py-0.5 rounded text-stone-700">{children}</code>,
+  // Never show raw code blocks in advisor chat — agent should use run_python tool instead
+  pre: () => null,
   blockquote: ({ children }: { children?: React.ReactNode }) => <blockquote className="border-l-2 border-stone-300 pl-3 text-stone-600 italic my-1">{children}</blockquote>,
   hr: () => <hr className="border-stone-200 my-2" />,
 };
@@ -291,6 +293,8 @@ export default function App() {
   const [modalCitation, setModalCitation] = useState<Citation | null>(null);
   const [lightboxChart, setLightboxChart] = useState<string | null>(null);
   const [householdSearch, setHouseholdSearch] = useState('');
+  const [loggingMeeting, setLoggingMeeting] = useState(false);
+  const [meetingLogged, setMeetingLogged] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -424,6 +428,27 @@ export default function App() {
       console.error('Reindex failed:', err);
     } finally {
       setReindexing(false);
+    }
+  };
+
+  const logMeetingToday = async () => {
+    if (!activeHousehold || loggingMeeting) return;
+    setLoggingMeeting(true);
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      await fetch(`${API_BASE}/households/${activeHousehold.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ last_meeting_date: today }),
+      });
+      const refreshed = await fetch(`${API_BASE}/households`).then(r => r.json());
+      setHouseholds(refreshed);
+      const updated = refreshed.find((h: Household) => h.id === activeHousehold.id);
+      if (updated) setActiveHousehold(updated);
+      setMeetingLogged(true);
+      setTimeout(() => setMeetingLogged(false), 3000);
+    } finally {
+      setLoggingMeeting(false);
     }
   };
 
@@ -583,9 +608,10 @@ export default function App() {
 
         {/* Client context strip */}
         {activeHousehold && (
-          <div className="px-6 py-2 border-b flex items-center gap-5 text-xs" style={{ borderColor: 'rgba(0,0,0,0.05)', background: '#FAFAF8' }}>
+          <div className="px-6 py-2 border-b flex items-center gap-4 text-xs" style={{ borderColor: 'rgba(0,0,0,0.05)', background: '#FAFAF8' }}>
             <span className="text-stone-400">
-              Last meeting: <span className={`font-medium ${daysSince(activeHousehold.last_meeting_date) > 180 ? 'text-amber-600' : 'text-stone-700'}`}>
+              Last meeting:{' '}
+              <span className={`font-medium ${daysSince(activeHousehold.last_meeting_date) > 180 ? 'text-amber-600' : 'text-stone-700'}`}>
                 {fmtDate(activeHousehold.last_meeting_date)}
                 {daysSince(activeHousehold.last_meeting_date) > 180 && ' · overdue'}
               </span>
@@ -598,6 +624,24 @@ export default function App() {
             <span className="text-stone-400">
               Accounts: <span className="font-medium text-stone-700">{activeHousehold.account_types.join(', ')}</span>
             </span>
+            <div className="flex-1" />
+            {/* Log meeting button */}
+            <button
+              onClick={logMeetingToday}
+              disabled={loggingMeeting}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium border transition-all ${
+                meetingLogged
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-stone-200 text-stone-500 hover:text-stone-800 hover:border-stone-300 hover:bg-white disabled:opacity-50'
+              }`}
+            >
+              {meetingLogged
+                ? <><CheckCircle size={11} /> Meeting logged</>
+                : loggingMeeting
+                ? <><RefreshCw size={11} className="animate-spin" /> Logging…</>
+                : <><CalendarCheck size={11} /> Log meeting today</>
+              }
+            </button>
           </div>
         )}
 

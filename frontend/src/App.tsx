@@ -5,7 +5,7 @@ import { vs } from 'react-syntax-highlighter/dist/esm/styles/hljs';
 import {
   User, Bot, FileText, ChevronDown, ChevronRight, Users, Activity,
   X, RefreshCw, CheckCircle, Layers, Database, Copy, Check, Search,
-  TrendingUp, CalendarCheck,
+  TrendingUp, CalendarCheck, Trash2,
 } from 'lucide-react';
 import { AuditDrawer } from './components/AuditDrawer';
 import { DataPanel } from './components/DataPanel';
@@ -282,7 +282,8 @@ function MessageBubble({
 export default function App() {
   const [households, setHouseholds] = useState<Household[]>([]);
   const [activeHousehold, setActiveHousehold] = useState<Household | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  // Per-tab chat history keyed by household id (null → '__book__')
+  const [chatHistory, setChatHistory] = useState<Record<string, Message[]>>({});
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [reindexing, setReindexing] = useState(false);
@@ -305,8 +306,22 @@ export default function App() {
       .catch(console.error);
   }, []);
 
+  // Key for current tab's chat history
+  const chatKey = activeHousehold?.id ?? '__book__';
+  const messages = chatHistory[chatKey] ?? [];
+
+  const setMessages = (fn: ((prev: Message[]) => Message[]) | Message[]) => {
+    setChatHistory(prev => {
+      const current = prev[chatKey] ?? [];
+      const updated = typeof fn === 'function' ? fn(current) : fn;
+      return { ...prev, [chatKey]: updated };
+    });
+  };
+
+  const clearChat = () => setChatHistory(prev => ({ ...prev, [chatKey]: [] }));
+
+  // Only reset panel state (not chat) when switching tabs
   useEffect(() => {
-    setMessages([]);
     setInput('');
     setReindexDone(false);
     setDataPanelOpen(false);
@@ -569,6 +584,17 @@ export default function App() {
             </span>
           )}
           <div className="flex-1" />
+
+          {/* Clear current chat */}
+          {messages.length > 0 && (
+            <button
+              onClick={clearChat}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-stone-200 text-stone-400 hover:border-red-200 hover:text-red-500 hover:bg-red-50 transition-colors"
+              title="Clear this conversation"
+            >
+              <Trash2 size={12} /> New chat
+            </button>
+          )}
 
           <button
             onClick={() => setAuditOpen(true)}

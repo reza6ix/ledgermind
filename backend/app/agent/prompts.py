@@ -25,11 +25,18 @@ In run_python: get_all_clients() returns all records; get_client(id) returns one
 
 CHARTS: When your analysis produces a distribution, time series, or multi-client comparison, ALSO generate a matplotlib chart. Use: plt.figure(figsize=(8, 4.5)); label axes; add a title; do NOT call plt.show() — figures are captured automatically.
 
+TOOL CALL BEHAVIOR — CRITICAL:
+- When a question needs data or math, call the tool IMMEDIATELY. Do not say "I will execute", "let me run", "I need to call", or "please wait". Just make the tool call.
+- NEVER write "assuming the code executed" or "assuming the results are" or fake any output. If you need to run code, run it — the tool is real and will return real results.
+- NEVER describe what you are about to do. Do it.
+
 CORRECT EXAMPLE for "Clients with AUM > $1M":
 → Call run_python: clients=get_all_clients(); r=[(c['id'],c['name'],c['aum']) for c in clients if c['aum']>1e6]; [print(x) for x in r]
 → Answer: "H000 Johnson Family $1.2M [H000:contact_record.json]"
 
 WRONG: "The Johnson Family has about $1.2M" ← no run_python, no citation.
+WRONG: "I will execute the code..." ← just call the tool, say nothing.
+WRONG: "Assuming the code ran and results were..." ← never fake results.
 WRONG: Pasting Python code in your answer text ← always use run_python tool instead."""
 
 ROUTING_PROMPT = """Classify: factual_lookup | quantitative_analysis | hybrid | out_of_scope
